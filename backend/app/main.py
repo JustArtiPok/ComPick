@@ -25,7 +25,12 @@ from .services.compatibility import CompatibilityService, CompatibilityResult
 from .services.recommendation import RecommendationService
 
 app = FastAPI(title="ComPick API", version="0.1.0-mvp")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware, 
+    allow_origins=["https://ваш-фронтенд.vercel.app"], # Сюда вставьте ссылку на фронтенд!
+    allow_methods=["*"], 
+    allow_headers=["*"]
+)
 
 # --- Состояние приложения ---
 # Каталог читается из MySQL (схема ComPick, db/schema.sql). Если БД недоступна —
