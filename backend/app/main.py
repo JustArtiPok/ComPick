@@ -26,10 +26,14 @@ from .services.recommendation import RecommendationService
 
 app = FastAPI(title="ComPick API", version="0.1.0-mvp")
 app.add_middleware(
-    CORSMiddleware, 
-    allow_origins=["https://ваш-фронтенд.vercel.app"], # Сюда вставьте ссылку на фронтенд!
-    allow_methods=["*"], 
-    allow_headers=["*"]
+    CORSMiddleware,
+    allow_origins=[
+        "https://compick-liard.vercel.app",  # Фронтенд на Vercel
+        "http://localhost:5173",              # Для локальной разработки
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 # --- Состояние приложения ---
