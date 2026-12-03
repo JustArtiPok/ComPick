@@ -1,4 +1,4 @@
-// Клиент ComPick API. В dev-режиме запросы идут через прокси Vite на backend (:8000).
+// Клиент ComPick API.
 import type {
   AddComponentResponse,
   Build,
@@ -8,8 +8,14 @@ import type {
   UsageProfile,
 } from '@/types/api'
 
+// Читаем базовый URL бэкенда из переменных окружения Vercel.
+// Если переменной нет (например, при локальной разработке), используем пустую строку,
+// чтобы запросы шли через прокси Vite.
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
+  // Склеиваем базовый URL (если он есть) и путь к эндпоинту
+  const res = await fetch(`${API_BASE}${url}`, {
     headers: { 'Content-Type': 'application/json' },
     ...init,
   })
