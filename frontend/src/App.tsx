@@ -1,5 +1,6 @@
 import { Routes, Route } from 'react-router'
 import SiteHeader from '@/components/SiteHeader'
+import MetrikaTracker from '@/components/MetrikaTracker'
 import Home from '@/pages/Home'
 import Pick from '@/pages/Pick'
 import Configurator from '@/pages/Configurator'
@@ -13,6 +14,7 @@ import AboutData from '@/pages/AboutData'
 export default function App() {
   return (
     <div className="min-h-dvh bg-white">
+      <MetrikaTracker />
       <SiteHeader />
       <Routes>
         <Route path="/" element={<Home />} />
