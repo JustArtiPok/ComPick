@@ -22,7 +22,7 @@ jobs:
           python-version: '3.12'
       - run: pip install ruff
       - name: Критические ошибки (E9 — синтаксис, F — имена/импорты)
-        run: ruff check --select E9,F backend/app
+        run: ruff check backend/app
 
   frontend:
     name: Frontend — types + eslint

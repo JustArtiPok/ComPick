@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Подключение к MySQL (схема ComPick).
 
 Настройки — переменные окружения MYSQL_HOST / MYSQL_PORT / MYSQL_USER / MYSQL_PWD

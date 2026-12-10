@@ -4,9 +4,21 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from .domain import (
-    Availability, Component, ComponentCategory, MemoryModule, Motherboard,
-    MotherboardCpuSupport, PCCase, PowerSupply, PriceOffer, Processor, StorageDevice,
-    Store, SupportStatus, UsageProfile, VideoCard,
+    Availability,
+    Component,
+    ComponentCategory,
+    MemoryModule,
+    Motherboard,
+    MotherboardCpuSupport,
+    PCCase,
+    PowerSupply,
+    PriceOffer,
+    Processor,
+    StorageDevice,
+    Store,
+    SupportStatus,
+    UsageProfile,
+    VideoCard,
 )
 
 NOW = datetime.now()

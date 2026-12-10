@@ -4,7 +4,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Optional
 
 
 class ComponentCategory(str, Enum):
@@ -47,9 +46,9 @@ class SupportStatus(str, Enum):
 class Store:
     id: str
     name: str
-    _offers: list["PriceOffer"] = field(default_factory=list, repr=False)
+    _offers: list[PriceOffer] = field(default_factory=list, repr=False)
 
-    def getOffers(self) -> list["PriceOffer"]:
+    def getOffers(self) -> list[PriceOffer]:
         return list(self._offers)
 
 
@@ -57,7 +56,7 @@ class Store:
 class PriceOffer:
     id: str
     store: Store
-    component: "Component"
+    component: Component
     price: Decimal
     availability: Availability = Availability.IN_STOCK
     updated_at: datetime = field(default_factory=datetime.now)
@@ -89,7 +88,7 @@ class Component:
     def getOffers(self) -> list[PriceOffer]:
         return list(self.offers)
 
-    def getBestOffer(self, now: datetime, max_age_hours: int = 720) -> Optional[PriceOffer]:
+    def getBestOffer(self, now: datetime, max_age_hours: int = 720) -> PriceOffer | None:
         """Component.getBestOffer(now): лучшее актуальное предложение [0..1] (NFR-04,
         актуальность — 30 дней)."""
         candidates = [o for o in self.offers
@@ -118,7 +117,7 @@ class MotherboardCpuSupport:
     """Запись о поддержке процессора платой (чипсет/BIOS)."""
     cpu_id: str
     status: SupportStatus = SupportStatus.UNKNOWN
-    min_bios_version: Optional[str] = None
+    min_bios_version: str | None = None
 
     def isConfirmed(self) -> bool:
         """Только status=compatible считается подтверждением (FR-03)."""
@@ -138,7 +137,7 @@ class Motherboard(Component):
     form_factor: str = "ATX"
     cpu_support: list[MotherboardCpuSupport] = field(default_factory=list, repr=False)
 
-    def supportsProcessor(self, cpu: Processor) -> tuple[CompatibilityStatus, Optional[str]]:
+    def supportsProcessor(self, cpu: Processor) -> tuple[CompatibilityStatus, str | None]:
         """Правило 2. Сокет не совпал — incompatible; есть подтверждённая запись —
         compatible (с пометкой о BIOS); записи нет — unknown, НЕ compatible (FR-03)."""
         if cpu.socket != self.socket:
@@ -150,7 +149,7 @@ class Motherboard(Component):
             return CompatibilityStatus.COMPATIBLE, record.min_bios_version
         return CompatibilityStatus.INCOMPATIBLE, None
 
-    def checkMemory(self, ram: "MemoryModule") -> tuple[CompatibilityStatus, list[str]]:
+    def checkMemory(self, ram: MemoryModule) -> tuple[CompatibilityStatus, list[str]]:
         """Правило 3: тип, число слотов, объём (ошибки); частота (предупреждение, 08.11)."""
         problems: list[str] = []
         if ram.memory_type != self.memory_type:
@@ -212,9 +211,9 @@ class StorageDevice(Component):
 @dataclass
 class BuildItem:
     component: Component
-    offer: Optional[PriceOffer] = None
+    offer: PriceOffer | None = None
 
-    def getPrice(self) -> Optional[Decimal]:
+    def getPrice(self) -> Decimal | None:
         return self.offer.price if self.offer else None
 
 
@@ -232,9 +231,9 @@ class Build:
     name: str = "Моя сборка"
     items: dict = field(default_factory=dict)  # category -> BuildItem (одна деталь на категорию)
     storage_items: list = field(default_factory=list)  # BuildItem: накопителей может быть несколько
-    usage_profile_id: Optional[str] = None
+    usage_profile_id: str | None = None
 
-    def setComponent(self, component: Component, offer: Optional[PriceOffer] = None) -> None:
+    def setComponent(self, component: Component, offer: PriceOffer | None = None) -> None:
         """FR-10: замена детали категории без пересборки; пересчёт — за сервисами.
         Накопители не заменяются, а добавляются (addStorage)."""
         if component.category == ComponentCategory.STORAGE:
@@ -242,7 +241,7 @@ class Build:
             return
         self.items[component.category] = BuildItem(component=component, offer=offer)
 
-    def addStorage(self, component: Component, offer: Optional[PriceOffer] = None) -> None:
+    def addStorage(self, component: Component, offer: PriceOffer | None = None) -> None:
         """Добавить накопитель к сборке — SSD и HDD можно совмещать (решение 26.11)."""
         self.storage_items.append(BuildItem(component=component, offer=offer))
 
@@ -258,7 +257,7 @@ class Build:
         if category == ComponentCategory.STORAGE:
             self.storage_items.clear()
 
-    def getComponent(self, category: ComponentCategory) -> Optional[Component]:
+    def getComponent(self, category: ComponentCategory) -> Component | None:
         if category == ComponentCategory.STORAGE:
             return self.storage_items[0].component if self.storage_items else None
         item = self.items.get(category)
@@ -276,7 +275,7 @@ class Build:
     def isComplete(self) -> bool:
         return all(self.hasCategory(c) for c in REQUIRED_CATEGORIES)
 
-    def getTotalPrice(self, now: Optional[datetime] = None) -> Optional[Decimal]:
+    def getTotalPrice(self, now: datetime | None = None) -> Decimal | None:
         """FR-02: сумма выбранных предложений; деталь без цены в сумму не входит,
         отсутствие цены показывается явно, а не как 0."""
         now = now or datetime.now()

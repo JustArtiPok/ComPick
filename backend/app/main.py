@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """API-слой ComPick (FastAPI) — эндпоинты по sequence-диаграмме и UC1–UC17 MVP.
 
 Запуск: uvicorn app.main:app --reload
@@ -10,7 +9,6 @@ import sys
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,10 +16,17 @@ from pydantic import BaseModel
 
 from .catalog_data import PROFILES, build_catalog
 from .domain import (
-    Component, ComponentCategory, Motherboard, PowerSupply, Processor,
-    StorageDevice, UsageProfile, VideoCard, CompatibilityStatus,
+    CompatibilityStatus,
+    Component,
+    ComponentCategory,
+    Motherboard,
+    PowerSupply,
+    Processor,
+    StorageDevice,
+    UsageProfile,
+    VideoCard,
 )
-from .services.compatibility import CompatibilityService, CompatibilityResult
+from .services.compatibility import CompatibilityResult, CompatibilityService
 from .services.recommendation import RecommendationService
 
 app = FastAPI(title="ComPick API", version="0.1.0-mvp")
@@ -144,10 +149,10 @@ def find_component(cid: str) -> Component:
 
 # ---------- Каталог (UC1, UC2, FR-01) ----------
 @app.get("/api/components")
-def list_components(category: Optional[ComponentCategory] = None,
-                    socket: Optional[str] = None,
-                    memory_type: Optional[str] = None,
-                    q: Optional[str] = Query(default=None, description="поиск по названию")):
+def list_components(category: ComponentCategory | None = None,
+                    socket: str | None = None,
+                    memory_type: str | None = None,
+                    q: str | None = Query(default=None, description="поиск по названию")):
     items = catalog
     if category:
         items = [c for c in items if c.category == category]
@@ -238,13 +243,13 @@ def recommend_by_budget(body: BudgetRequest):
 
 class PurposeRequest(BaseModel):
     purpose: str
-    budget_rub: Optional[int] = None
-    priorities: Optional[list[ComponentCategory]] = None
+    budget_rub: int | None = None
+    priorities: list[ComponentCategory] | None = None
 
 
 @app.post("/api/recommendations/purpose")
 def recommend_by_purpose(body: PurposeRequest):
-    profile: Optional[UsageProfile] = next((p for p in PROFILES if p.name == body.purpose), None)
+    profile: UsageProfile | None = next((p for p in PROFILES if p.name == body.purpose), None)
     if profile is None:
         profile = profiles.get(body.purpose)
     if profile is None:

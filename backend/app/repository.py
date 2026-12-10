@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Загрузка каталога из БД MySQL в доменные модели backend.
 
 Соответствие со схемой ComPick:
@@ -13,9 +12,20 @@ import json
 
 from .db import get_connection
 from .domain import (
-    Availability, Component, ComponentCategory, MemoryModule, Motherboard,
-    MotherboardCpuSupport, PCCase, PowerSupply, PriceOffer, Processor, Store,
-    StorageDevice, SupportStatus, VideoCard,
+    Availability,
+    Component,
+    ComponentCategory,
+    MemoryModule,
+    Motherboard,
+    MotherboardCpuSupport,
+    PCCase,
+    PowerSupply,
+    PriceOffer,
+    Processor,
+    StorageDevice,
+    Store,
+    SupportStatus,
+    VideoCard,
 )
 
 CATEGORY_BY_NAME = {c.value: c for c in ComponentCategory}
@@ -25,13 +35,13 @@ def _component_from_row(row, category: ComponentCategory) -> Component:
     spec = row["specifications"] or {}
     if isinstance(spec, str):
         spec = json.loads(spec)
-    common = dict(
-        id=f"db-{row['component_id']}",
-        name=row["model"],
-        brand=row["manufacturer"],
-        category=category,
-        base_power_draw=spec.get("base_power_draw", 0),
-    )
+    common = {
+        "id": f"db-{row['component_id']}",
+        "name": row["model"],
+        "brand": row["manufacturer"],
+        "category": category,
+        "base_power_draw": spec.get("base_power_draw", 0),
+    }
     if category == ComponentCategory.PROCESSOR:
         return Processor(**common, socket=row["socket"] or "",
                          tdp_watts=row["tdp_w"] or 0,
