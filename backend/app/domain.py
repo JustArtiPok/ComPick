@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from enum import Enum
 from typing import Optional
@@ -82,7 +82,7 @@ class Component:
     name: str
     brand: str
     category: ComponentCategory
-    base_power_draw: int = 0  
+    base_power_draw: int = 0
     offers: list[PriceOffer] = field(default_factory=list, repr=False)
     is_preset: bool = False
 
