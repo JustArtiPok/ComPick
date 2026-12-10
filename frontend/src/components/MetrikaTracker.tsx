@@ -1,15 +1,21 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router';
 
-const METRIKA_ID = 114983167; // ЗАМЕНИТЕ на ваш реальный ID счётчика!
+const METRIKA_ID = 114983167;
+
+declare global {
+  interface Window {
+    ym?: (id: number, action: string, ...args: unknown[]) => void;
+  }
+}
 
 export default function MetrikaTracker() {
   const location = useLocation();
 
   useEffect(() => {
-    // Проверяем, загрузился ли скрипт Метрики (чтобы TypeScript не ругался)
-    if (typeof window !== 'undefined' && (window as any).ym) {
-      (window as any).ym(METRIKA_ID, 'hit', window.location.href, {
+    // Проверяем, загрузился ли скрипт Метрики
+    if (typeof window !== 'undefined' && window.ym) {
+      window.ym(METRIKA_ID, 'hit', window.location.href, {
         title: document.title,
       });
     }
