@@ -1,5 +1,5 @@
 # Статическое тестирование ComPick.
-# Запускается автоматически при каждом push и pull request в main.
+# Проверки запускаются при push в main и testing/static-analysis, а также при pull request в main.
 # Программа нигде не запускается — проверяется только сам код:
 #   backend  — ruff (критические ошибки: синтаксис, неопределённые имена, неиспользуемые импорты)
 #   frontend — tsc (проверка типов TypeScript) + eslint (наш код, без сгенерированных ui-компонентов)
@@ -7,7 +7,7 @@ name: Static checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'testing/static-analysis']
   pull_request:
     branches: [main]
 
@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install ruff
-      - name: Критические ошибки (E9 — синтаксис, F — имена/импорты)
+      - name: Проверка Python по активным правилам Ruff
         run: ruff check backend/app
 
   frontend:
