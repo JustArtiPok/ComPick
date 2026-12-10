@@ -3,7 +3,7 @@ name: Security review
 
 on:
   push:
-    branches: ['testing/static-analysis']
+    branches: [main]
 
 permissions:
   contents: read
