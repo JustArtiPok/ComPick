@@ -1,0 +1,22 @@
+# Дополнительная проверка безопасности Python только в тестовой ветке.
+name: Security review
+
+on:
+  push:
+    branches: ['testing/static-analysis']
+
+permissions:
+  contents: read
+
+jobs:
+  bandit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Установка инструмента проверки
+        run: pip install bandit==1.8.6
+      - name: Проверка серверного кода без запуска приложения
+        run: bandit -r backend/app
