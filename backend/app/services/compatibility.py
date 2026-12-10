@@ -1,11 +1,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 from ..domain import (
-    Build, CompatibilityStatus, Component, ComponentCategory, Motherboard,
-    PowerSupply, Processor, VideoCard, WarningSeverity,
+    Build,
+    CompatibilityStatus,
+    Component,
+    ComponentCategory,
+    Motherboard,
+    PowerSupply,
+    Processor,
+    VideoCard,
+    WarningSeverity,
 )
 
 # Зафиксировано 08.11: < +20 % — ошибка; +20–30 % — предупреждение о малом запасе; > +30 % — норма
@@ -47,7 +53,7 @@ class CompatibilityService:
     """Правила 1–4 (приоритет 1, MVP): сокет, поддержка CPU платой, память, мощность БП."""
 
     def checkCompatibility(self, build: Build,
-                           new_component: Optional[Component] = None) -> CompatibilityResult:
+                           new_component: Component | None = None) -> CompatibilityResult:
         """Если new_component задан — проверка сборки вместе с новой деталью до
         сохранения (сценарий «Добавление детали»); иначе — вся текущая сборка."""
         items = {cat: (it.component if hasattr(it, "component") else it)
@@ -164,7 +170,7 @@ class CompatibilityService:
                 total += component.getPowerDraw()
         return total
 
-    def checkPowerSupply(self, build: Build) -> Optional[CompatibilityWarning]:
+    def checkPowerSupply(self, build: Build) -> CompatibilityWarning | None:
         """Отдельная проверка БП; если проблемы нет — None (таблица методов)."""
         result = self.checkCompatibility(build)
         return next((w for w in result.warnings if w.code.startswith("psu_")), None)

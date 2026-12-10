@@ -3,12 +3,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
-from typing import Optional
 
-from .compatibility import CompatibilityService
 from ..domain import (
-    Build, CompatibilityStatus, Component, ComponentCategory, UsageProfile,
+    Build,
+    CompatibilityStatus,
+    Component,
+    ComponentCategory,
+    UsageProfile,
 )
+from .compatibility import CompatibilityService
 
 
 @dataclass
@@ -57,13 +60,13 @@ class RecommendationService:
                                 builds.append(b)
         return builds
 
-    def _rank(self, builds: list[RecommendedBuild], profile: Optional[UsageProfile] = None,
-              priorities: Optional[list[ComponentCategory]] = None,
-              budget: Optional[Decimal] = None) -> list[RecommendedBuild]:
+    def _rank(self, builds: list[RecommendedBuild], profile: UsageProfile | None = None,
+              priorities: list[ComponentCategory] | None = None,
+              budget: Decimal | None = None) -> list[RecommendedBuild]:
         for rb in builds:
             score = 0
             if profile:
-                for cat, item in rb.build.items.items():
+                for cat in rb.build.items:
                     if profile.isPriority(cat):
                         score += 3
             for cat in (priorities or []):
@@ -105,8 +108,8 @@ class RecommendationService:
         return self._rank(result, budget=budget)[:limit]
 
     def recommendByPurpose(self, profile: UsageProfile,
-                           budget: Optional[Decimal] = None,
-                           priorities: Optional[list[ComponentCategory]] = None,
+                           budget: Decimal | None = None,
+                           priorities: list[ComponentCategory] | None = None,
                            limit: int = 3) -> list[RecommendedBuild]:
         """FR-09: подбор под назначение; бюджет опционален. Ранжирование учитывает
         приоритетную деталь профиля (UsageProfile.priorityCategory) и приоритеты пользователя."""
