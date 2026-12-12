@@ -46,6 +46,8 @@ function specs(c: Component): [string, string][] {
 }
 
 function offerStatus(o: { availability: string; is_stale: boolean }) {
+  if (o.availability === 'unknown')
+    return { label: 'Наличие не подтверждено', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
   if (o.availability !== 'in_stock')
     return { label: 'Нет в наличии', cls: 'bg-[#F5F6F8] text-[#6B6F7B]' }
   if (o.is_stale) return { label: 'Не актуально', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
@@ -114,7 +116,7 @@ export default function ComponentDetail() {
         <section className="rounded-2xl border border-[#E8E9EE] bg-white p-5">
           <h2 className="text-base font-semibold text-[#16181D]">Предложения магазинов</h2>
           <p className="mt-1 text-xs text-[#6B6F7B]">
-            Лучшая цена выбрана среди товаров в наличии. Цены на дату среза
+            Цены на дату среза. Для поисковых ссылок наличие требует проверки в магазине
           </p>
 
           <div className="mt-4 hidden grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] gap-3 border-b border-[#F0F1F4] pb-2 text-xs font-medium text-[#6B6F7B] md:grid">
@@ -136,8 +138,13 @@ export default function ComponentDetail() {
                 >
                   <span className="text-sm font-semibold text-[#16181D]">{o.store_name}</span>
                   <span className="text-sm font-semibold text-[#16181D]">
-                    {formatPrice(o.price)}
-                    {i === 0 && o.availability === 'in_stock' && !o.is_stale && (
+                    {formatPrice(item.category === 'memory' ? o.price / (item.modules_count ?? 1) : o.price)}
+                    {item.category === 'memory' && (
+                      <span className="block text-xs font-normal text-[#6B6F7B]">
+                        за планку · комплект {formatPrice(o.price)}
+                      </span>
+                    )}
+                    {i === 0 && !o.is_stale && (
                       <span className="ml-1 text-xs font-medium text-[#1E8E4B]">· лучшая</span>
                     )}
                   </span>
@@ -158,7 +165,7 @@ export default function ComponentDetail() {
                           : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
                       }`}
                     >
-                      К товару в магазине
+                      {o.availability === 'unknown' ? 'Найти в магазине' : 'К товару в магазине'}
                     </a>
                   ) : (
                     <span />

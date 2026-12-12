@@ -14,7 +14,7 @@ interface Candidate {
 function requirement(build: Build, category: Category): string | null {
   const cpu = build.items.processor?.component
   const mb = build.items.motherboard?.component
-  if (category === 'memory' && mb) return `Нужна память ${mb.memory_type}`
+  if (category === 'memory' && mb) return `Нужна оперативная память ${mb.memory_type}`
   if (category === 'processor' && mb) return `Нужен сокет ${mb.socket}`
   if (category === 'motherboard' && cpu) return `Нужен сокет ${cpu.socket}`
   if (category === 'power_supply') {
@@ -144,8 +144,8 @@ export default function ReplaceComponent() {
             {mbName && <li>Плата: {mbName}</li>}
             {(build?.storage_items ?? []).length > 0 && (
               <li>
-                Накопители ({build!.storage_items!.length}):{' '}
-                {build!.storage_items!.map((s) => s.component.name).join(' + ')}
+                Накопители ({build!.storage_items!.reduce((sum, s) => sum + (s.quantity ?? 1), 0)}):{' '}
+                {build!.storage_items!.map((s) => `${s.component.name}${(s.quantity ?? 1) > 1 ? ` × ${s.quantity}` : ''}`).join(' + ')}
               </li>
             )}
             {req && <li className="font-medium text-[#B3261E]">{req}</li>}
@@ -195,7 +195,7 @@ export default function ReplaceComponent() {
             {visible.map((c) => {
               const isCurrent = !isMultiStorage && c.component.id === currentItem?.component.id
               const delta =
-                !isMultiStorage && c.component.best_price != null && currentItem?.price != null
+                !isMultiStorage && category !== 'memory' && c.component.best_price != null && currentItem?.price != null
                   ? c.component.best_price - currentItem.price
                   : null
               return (
@@ -224,10 +224,15 @@ export default function ReplaceComponent() {
                   <span className="text-sm font-semibold text-[#16181D]">
                     {c.component.best_price != null ? (
                       <>
-                        {formatPrice(c.component.best_price)}
+                        {formatPrice(category === 'memory' ? c.component.price_per_module : c.component.best_price)}
+                        {category === 'memory' && (
+                          <span className="block text-xs font-normal text-[#6B6F7B]">
+                            за планку · комплект {formatPrice(c.component.best_price)}
+                          </span>
+                        )}
                         {c.component.price_source && (
-                          <span className="text-xs font-normal text-[#6B6F7B]">
-                            {' '}· {c.component.price_source.store}
+                          <span className="block text-xs font-normal text-[#6B6F7B]">
+                            {c.component.price_source.store}
                           </span>
                         )}
                       </>

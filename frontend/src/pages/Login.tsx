@@ -7,7 +7,7 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [email, setEmail] = useState('')
+  const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
@@ -17,18 +17,22 @@ export default function Login() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
+    if (mode === 'register' && username.trim().length < 3) {
+      setError('Логин должен быть не короче 3 символов.')
+      return
+    }
     if (mode === 'register' && password.length < 6) {
       setError('Пароль должен быть не короче 6 символов.')
       return
     }
     setLoading(true)
     try {
-      await (mode === 'login' ? login(email, password) : register(email, password))
+      await (mode === 'login' ? login(username, password) : register(username, password))
       navigate(next, { replace: true })
     } catch (err) {
       const text = String(err)
-      if (text.includes('401')) setError('Неверная почта или пароль.')
-      else if (text.includes('409')) setError('Такая почта уже зарегистрирована — войдите.')
+      if (text.includes('401')) setError('Неверный логин или пароль.')
+      else if (text.includes('409')) setError('Такой логин уже зарегистрирован — войдите.')
       else setError('Не удалось связаться с сервером. Попробуйте ещё раз.')
     } finally {
       setLoading(false)
@@ -58,15 +62,15 @@ export default function Login() {
       </div>
 
       <form onSubmit={handleSubmit} className="mt-4 rounded-2xl border border-[#E8E9EE] bg-white p-6">
-        <label className="block text-sm font-medium text-[#16181D]" htmlFor="email">Почта</label>
+        <label className="block text-sm font-medium text-[#16181D]" htmlFor="username">Логин</label>
         <input
-          id="email"
-          type="email"
+          id="username"
+          type="text"
           required
-          autoComplete="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
+          autoComplete="username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder={mode === 'register' ? 'Придумайте логин' : 'Ваш логин'}
           className="mt-2 w-full rounded-lg border border-[#E8E9EE] px-3 py-2.5 text-sm outline-none focus:border-[#2E44D6]"
         />
         <label className="mt-4 block text-sm font-medium text-[#16181D]" htmlFor="password">

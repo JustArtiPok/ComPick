@@ -73,7 +73,7 @@ class AuthStore:
     def register(self, email: str, password: str) -> dict:
         email = email.strip().lower()
         if self._by_email(email):
-            raise ValueError("Пользователь с такой почтой уже зарегистрирован")
+            raise ValueError("Пользователь с таким логином уже зарегистрирован")
         pw_hash = hash_password(password)
         if self._use_db:
             uid = self._query(

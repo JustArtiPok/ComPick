@@ -54,9 +54,12 @@ DIRECT_URL = {
 def _component(cls, cid, name, brand, category, base=0, offers=(), **kwargs):
     c = cls(id=cid, name=name, brand=brand, category=category, base_power_draw=base, **kwargs)
     for store, price in offers:
-        url = DIRECT_URL.get((cid, store.id)) or SEARCH_URL[store.id] + quote_plus(name)
+        direct_url = DIRECT_URL.get((cid, store.id))
+        url = direct_url or SEARCH_URL[store.id] + quote_plus(name)
+        # Поисковая выдача не подтверждает наличие конкретной карточки товара.
+        availability = Availability.IN_STOCK if direct_url else Availability.UNKNOWN
         offer = PriceOffer(id=f"offer-{cid}-{store.id}", store=store, component=c,
-                           price=Decimal(price), availability=Availability.IN_STOCK,
+                           price=Decimal(price), availability=availability,
                            updated_at=DEMO_DATE, is_demo=True, url=url)
         c.offers.append(offer)
         store._offers.append(offer)

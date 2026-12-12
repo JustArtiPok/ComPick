@@ -92,8 +92,11 @@ class Component:
     def getBestOffer(self, now: datetime, max_age_hours: int = 720) -> PriceOffer | None:
         """Component.getBestOffer(now): лучшее актуальное предложение [0..1] (NFR-04,
         актуальность — 30 дней)."""
+        # UNKNOWN означает неподтверждённое наличие, а не отсутствие товара:
+        # ориентировочная цена участвует в расчёте, но UI помечает её отдельно.
         candidates = [o for o in self.offers
-                      if o.isAvailable() and not o.isStale(now, max_age_hours)]
+                      if o.availability != Availability.OUT_OF_STOCK
+                      and not o.isStale(now, max_age_hours)]
         if not candidates:
             return None
         return min(candidates, key=lambda o: o.price)
@@ -150,15 +153,19 @@ class Motherboard(Component):
             return CompatibilityStatus.COMPATIBLE, record.min_bios_version
         return CompatibilityStatus.INCOMPATIBLE, None
 
-    def checkMemory(self, ram: MemoryModule) -> tuple[CompatibilityStatus, list[str]]:
-        """Правило 3: тип, число слотов, объём (ошибки); частота (предупреждение, 08.11)."""
+    def checkMemory(self, ram: MemoryModule,
+                    modules_count: int | None = None) -> tuple[CompatibilityStatus, list[str]]:
+        """Правило 3: тип, число слотов, объём (ошибки); частота (предупреждение).
+        modules_count позволяет проверить комплект с дополнительными планками."""
+        count = modules_count if modules_count is not None else ram.modules_count
+        total_capacity = ram.capacity_gb * count
         problems: list[str] = []
         if ram.memory_type != self.memory_type:
             problems.append(f"type:{ram.memory_type}!={self.memory_type}")
-        if ram.modules_count > self.memory_slots:
-            problems.append(f"slots:{ram.modules_count}>{self.memory_slots}")
-        if ram.getTotalCapacityGb() > self.max_memory_gb:
-            problems.append(f"capacity:{ram.getTotalCapacityGb()}>{self.max_memory_gb}")
+        if count > self.memory_slots:
+            problems.append(f"slots:{count}>{self.memory_slots}")
+        if total_capacity > self.max_memory_gb:
+            problems.append(f"capacity:{total_capacity}>{self.max_memory_gb}")
         status = CompatibilityStatus.INCOMPATIBLE if problems else CompatibilityStatus.COMPATIBLE
         warnings = []
         if status == CompatibilityStatus.COMPATIBLE and ram.frequency_mhz > self.max_memory_frequency_mhz:
@@ -213,9 +220,27 @@ class StorageDevice(Component):
 class BuildItem:
     component: Component
     offer: PriceOffer | None = None
+    # Для памяти — фактическое число планок; для накопителя — число устройств.
+    quantity: int | None = None
+
+    def getQuantity(self) -> int:
+        if self.quantity is not None:
+            return self.quantity
+        if self.component.category == ComponentCategory.MEMORY:
+            return self.component.modules_count
+        return 1
+
+    def getUnitPrice(self) -> Decimal | None:
+        """Цена одной планки памяти или одного устройства другой категории."""
+        if self.offer is None:
+            return None
+        if self.component.category == ComponentCategory.MEMORY:
+            return self.offer.price / self.component.modules_count
+        return self.offer.price
 
     def getPrice(self) -> Decimal | None:
-        return self.offer.price if self.offer else None
+        unit_price = self.getUnitPrice()
+        return unit_price * self.getQuantity() if unit_price is not None else None
 
 
 # Корпус в первой версии из сборок исключён (решение 26.11): он не участвует
@@ -235,16 +260,31 @@ class Build:
     usage_profile_id: str | None = None
 
     def setComponent(self, component: Component, offer: PriceOffer | None = None) -> None:
-        """FR-10: замена детали категории без пересборки; пересчёт — за сервисами.
-        Накопители не заменяются, а добавляются (addStorage)."""
+        """Заменить деталь; повторный выбор памяти добавляет одну планку,
+        повторный выбор накопителя — ещё одно такое же устройство."""
         if component.category == ComponentCategory.STORAGE:
             self.addStorage(component, offer)
+            return
+        if component.category == ComponentCategory.MEMORY:
+            current = self.items.get(ComponentCategory.MEMORY)
+            if current is not None and current.component.id == component.id:
+                current.quantity = current.getQuantity() + 1
+                current.offer = offer or current.offer
+                return
+            self.items[component.category] = BuildItem(
+                component=component, offer=offer, quantity=component.modules_count,
+            )
             return
         self.items[component.category] = BuildItem(component=component, offer=offer)
 
     def addStorage(self, component: Component, offer: PriceOffer | None = None) -> None:
-        """Добавить накопитель к сборке — SSD и HDD можно совмещать (решение 26.11)."""
-        self.storage_items.append(BuildItem(component=component, offer=offer))
+        """Добавить накопитель; одинаковые модели объединяются с количеством."""
+        current = next((i for i in self.storage_items if i.component.id == component.id), None)
+        if current is not None:
+            current.quantity = current.getQuantity() + 1
+            current.offer = offer or current.offer
+            return
+        self.storage_items.append(BuildItem(component=component, offer=offer, quantity=1))
 
     def removeStorageById(self, component_id: str) -> None:
         self.storage_items = [i for i in self.storage_items
@@ -277,8 +317,8 @@ class Build:
         return all(self.hasCategory(c) for c in REQUIRED_CATEGORIES)
 
     def getTotalPrice(self, now: datetime | None = None) -> Decimal | None:
-        """FR-02: сумма выбранных предложений; деталь без цены в сумму не входит,
-        отсутствие цены показывается явно, а не как 0."""
+        """FR-02: сумма выбранных предложений с учётом количества; деталь без цены
+        в сумму не входит, отсутствие цены показывается явно, а не как 0."""
         now = now or datetime.now()
         total = Decimal(0)
         for item in list(self.items.values()) + list(self.storage_items):

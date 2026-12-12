@@ -38,13 +38,16 @@ export default function Configurator() {
   const location = useLocation()
   const [build, setBuild] = useState<Build | null>(null)
   const [budget, setBudget] = useState(() => Number(sessionStorage.getItem('compick.budget')) || 80_000)
-  const [purpose] = useState(() => sessionStorage.getItem('compick.purpose') || 'игры')
+  const [purpose, setPurpose] = useState(() => sessionStorage.getItem('compick.purpose') || 'игры')
+  const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([])
   const [rejected, setRejected] = useState<Partial<Record<Category, RejectedItem>>>(
     () => (location.state as { rejected?: Partial<Record<Category, RejectedItem>> } | null)?.rejected ?? {},
   )
   const [alternatives, setAlternatives] = useState<Partial<Record<Category, Alternative[]>>>({})
   const [pricePanel, setPricePanel] = useState<Component | null>(null)
   const [orderOpen, setOrderOpen] = useState(false)
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [saveName, setSaveName] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [fatal, setFatal] = useState<string | null>(null)
   const { user } = useAuth()
@@ -72,6 +75,10 @@ export default function Configurator() {
       }
     })()
   }, [refresh])
+
+  useEffect(() => {
+    api.listProfiles().then(setProfiles).catch(() => {})
+  }, [])
 
   // Панель цен по умолчанию — первая деталь сборки
   useEffect(() => {
@@ -138,25 +145,49 @@ export default function Configurator() {
     await refresh(build.id)
   }
 
-  async function handleSave() {
+  function componentIdsForSave(): string[] {
+    if (!build) return []
+    const ids: string[] = []
+    for (const [category, item] of Object.entries(build.items)) {
+      if (!item) continue
+      if (category === 'memory') {
+        const kitSize = item.component.modules_count ?? 1
+        const quantity = item.quantity ?? kitSize
+        const records = 1 + Math.max(0, quantity - kitSize)
+        ids.push(...Array.from({ length: records }, () => item.component.id))
+      } else if (category === 'storage') {
+        ids.push(...Array.from({ length: item.quantity ?? 1 }, () => item.component.id))
+      } else {
+        ids.push(item.component.id)
+      }
+    }
+    for (const item of (build.storage_items ?? []).slice(1)) {
+      ids.push(...Array.from({ length: item.quantity ?? 1 }, () => item.component.id))
+    }
+    return ids
+  }
+
+  function openSaveDialog() {
     if (!build) return
     if (!user) {
       navigate('/login', { state: { next: '/configurator' } })
       return
     }
-    const ids = [
-      ...Object.values(build.items).map((i) => i?.component.id),
-      ...(build.storage_items ?? []).slice(1).map((i) => i.component.id),
-    ].filter((id): id is string => Boolean(id))
-    if (ids.length === 0) {
+    if (componentIdsForSave().length === 0) {
       setNotice('Сборка пуста — сначала добавьте детали.')
       return
     }
+    setSaveName(`Сборка от ${new Date().toLocaleDateString('ru-RU')}`)
+    setSaveOpen(true)
+  }
+
+  async function handleSave() {
+    if (!build || !user || !saveName.trim()) return
     setSaving(true)
     try {
-      const name = `Сборка от ${new Date().toLocaleDateString('ru-RU')}`
-      await api.saveMyBuild(name, ids, budget)
-      setNotice('Сборка сохранена в личном кабинете.')
+      await api.saveMyBuild(saveName.trim(), componentIdsForSave(), budget)
+      setSaveOpen(false)
+      setNotice(`Сборка «${saveName.trim()}» сохранена в личном кабинете.`)
     } catch {
       setNotice('Не удалось сохранить — сервер недоступен.')
     } finally {
@@ -231,6 +262,9 @@ export default function Configurator() {
               <span className="block text-sm font-semibold text-[#16181D]">Не выбрано</span>
               <span className="block text-xs text-[#6B6F7B]">SSD (M.2/SATA) и HDD можно совмещать</span>
             </span>
+            <span className="shrink-0 rounded-full bg-[#F5F6F8] px-2.5 py-1 text-xs font-medium text-[#6B6F7B]">
+              Не выбрано
+            </span>
             <button
               type="button"
               onClick={() => navigate('/configurator/replace/storage')}
@@ -251,16 +285,28 @@ export default function Configurator() {
                 {s.component.name}
               </span>
               <span className="block text-xs text-[#6B6F7B]">{specLine(s.component)}</span>
+              {(s.quantity ?? 1) > 1 && (
+                <span className="block text-xs font-medium text-[#2E44D6]">Количество: {s.quantity}</span>
+              )}
             </button>
             <span className="shrink-0 rounded-full bg-[#E7F6EC] px-2.5 py-1 text-xs font-medium text-[#1E8E4B]">
               Подходит
             </span>
-            <span className="w-24 shrink-0 text-right">
+            <span className="w-28 shrink-0 text-right">
               <span className="block text-sm font-semibold text-[#16181D]">{formatPrice(s.price)}</span>
               <span className="block text-xs text-[#6B6F7B]">
-                {s.component.price_source ? `в ${s.component.price_source.store}` : ''}
+                {(s.quantity ?? 1) > 1 ? `${s.quantity} × ${formatPrice(s.unit_price)}` : s.component.price_source ? `в ${s.component.price_source.store}` : ''}
               </span>
             </span>
+            <button
+              type="button"
+              onClick={() => attemptAdd('storage', s.component.id)}
+              aria-label={`Добавить ещё один накопитель: ${s.component.name}`}
+              title="Добавить такой же накопитель"
+              className="shrink-0 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
+            >
+              +
+            </button>
             <button
               type="button"
               onClick={() => handleRemoveStorage(s.component.id)}
@@ -289,27 +335,12 @@ export default function Configurator() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Моя сборка</h1>
-          <p className="mt-1 text-sm text-[#6B6F7B]">
-            Для: {capitalize(purpose)} · бюджет{' '}
-            <input
-              type="number"
-              value={budget}
-              min={30_000}
-              step={1000}
-              onChange={(e) => {
-                setBudget(Number(e.target.value))
-                sessionStorage.setItem('compick.budget', e.target.value)
-              }}
-              aria-label="Бюджет сборки"
-              className="w-24 rounded border border-[#E8E9EE] px-1.5 py-0.5 text-sm"
-            />{' '}
-            ₽
-          </p>
+          <p className="mt-1 text-sm text-[#6B6F7B]">Настройте назначение и бюджет, затем выберите комплектующие</p>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={handleSave}
+            onClick={openSaveDialog}
             disabled={saving}
             className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8] focus-visible:outline-2 focus-visible:outline-[#2E44D6]"
           >
@@ -324,6 +355,58 @@ export default function Configurator() {
           </button>
         </div>
       </div>
+
+      <section className="mt-5 grid gap-5 rounded-xl border border-[#E8E9EE] bg-white p-4 sm:grid-cols-[1fr_1.6fr]">
+        <label className="text-sm font-medium text-[#16181D]">
+          Для чего нужен ПК
+          <select
+            value={purpose}
+            onChange={(e) => {
+              setPurpose(e.target.value)
+              sessionStorage.setItem('compick.purpose', e.target.value)
+            }}
+            className="mt-2 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2E44D6]"
+          >
+            {profiles.length === 0 && <option value={purpose}>{capitalize(purpose)}</option>}
+            {profiles.map((profile) => (
+              <option key={profile.id} value={profile.name}>{capitalize(profile.name)}</option>
+            ))}
+          </select>
+        </label>
+        <div>
+          <label htmlFor="build-budget" className="text-sm font-medium text-[#16181D]">Бюджет сборки</label>
+          <div className="mt-2 flex items-center gap-3">
+            <input
+              id="build-budget"
+              type="range"
+              min={30_000}
+              max={300_000}
+              step={1000}
+              value={Math.min(300_000, Math.max(30_000, budget))}
+              onChange={(e) => {
+                setBudget(Number(e.target.value))
+                sessionStorage.setItem('compick.budget', e.target.value)
+              }}
+              className="min-w-0 flex-1 accent-[#2E44D6]"
+            />
+            <input
+              type="number"
+              value={budget}
+              min={30_000}
+              max={300_000}
+              step={1000}
+              onChange={(e) => {
+                setBudget(Number(e.target.value))
+                sessionStorage.setItem('compick.budget', e.target.value)
+              }}
+              aria-label="Бюджет в рублях"
+              className="w-28 rounded-lg border border-[#E8E9EE] px-2.5 py-2 text-right text-sm outline-none focus:border-[#2E44D6]"
+            />
+            <span className="text-sm text-[#6B6F7B]">₽</span>
+          </div>
+          <div className="mt-1 flex justify-between text-xs text-[#9AA0AB]"><span>30 000 ₽</span><span>300 000 ₽</span></div>
+        </div>
+      </section>
 
       {notice && (
         <p role="status" className="mt-4 rounded-lg bg-[#E7F6EC] px-3 py-2 text-sm text-[#1E8E4B]">
@@ -355,6 +438,11 @@ export default function Configurator() {
                           {item.component.name}
                         </span>
                         <span className="block text-xs text-[#6B6F7B]">{specLine(item.component)}</span>
+                        {cat === 'memory' && (
+                          <span className="block text-xs font-medium text-[#2E44D6]">
+                            Выбрано планок: {item.quantity ?? item.component.modules_count ?? 1}
+                          </span>
+                        )}
                       </button>
                       {isUnknown ? (
                         <span className="shrink-0 rounded-full bg-[#FFF6E5] px-2.5 py-1 text-xs font-medium text-[#B26A00]">
@@ -365,14 +453,16 @@ export default function Configurator() {
                           Подходит
                         </span>
                       )}
-                      <span className="w-24 shrink-0 text-right">
+                      <span className="w-28 shrink-0 text-right">
                         {item.price != null ? (
                           <>
                             <span className="block text-sm font-semibold text-[#16181D]">
                               {formatPrice(item.price)}
                             </span>
                             <span className="block text-xs text-[#6B6F7B]">
-                              {item.component.price_source ? `в ${item.component.price_source.store}` : ''}
+                              {cat === 'memory'
+                                ? `${item.quantity ?? item.component.modules_count ?? 1} × ${formatPrice(item.unit_price)}`
+                                : item.component.price_source ? `в ${item.component.price_source.store}` : ''}
                             </span>
                           </>
                         ) : (
@@ -385,6 +475,17 @@ export default function Configurator() {
                         )}
                       </span>
                       <span className="flex shrink-0 gap-1">
+                        {cat === 'memory' && (
+                          <button
+                            type="button"
+                            onClick={() => attemptAdd('memory', item.component.id)}
+                            aria-label="Добавить ещё одну такую же планку памяти"
+                            title="Добавить одну планку"
+                            className="rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
+                          >
+                            +
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => navigate(`/configurator/replace/${cat}`)}
@@ -622,21 +723,31 @@ export default function Configurator() {
                 {[...pricePanel.offers]
                   .sort((a, b) => a.price - b.price)
                   .map((o, i) => (
-                    <li key={o.store_id} className="flex items-center justify-between gap-2">
-                      {o.url ? (
-                        <a
-                          href={o.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[#2E44D6] hover:underline"
-                        >
-                          {o.store_name} ↗
-                        </a>
-                      ) : (
-                        <span className="text-[#6B6F7B]">{o.store_name}</span>
-                      )}
-                      <span className="font-medium text-[#16181D]">
-                        {formatPrice(o.price)}
+                    <li key={o.store_id} className="flex items-start justify-between gap-2">
+                      <span>
+                        {o.url ? (
+                          <a
+                            href={o.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#2E44D6] hover:underline"
+                          >
+                            {o.store_name} ↗
+                          </a>
+                        ) : (
+                          <span className="text-[#6B6F7B]">{o.store_name}</span>
+                        )}
+                        {o.availability === 'unknown' && (
+                          <span className="block text-xs text-[#B26A00]">наличие не подтверждено</span>
+                        )}
+                      </span>
+                      <span className="text-right font-medium text-[#16181D]">
+                        {formatPrice(pricePanel.category === 'memory' ? o.price / (pricePanel.modules_count ?? 1) : o.price)}
+                        {pricePanel.category === 'memory' && (
+                          <span className="block text-xs font-normal text-[#6B6F7B]">
+                            за планку · комплект {formatPrice(o.price)}
+                          </span>
+                        )}
                         {i === 0 && !o.is_stale && (
                           <span className="ml-1 text-xs font-medium text-[#1E8E4B]">· лучшая цена</span>
                         )}
@@ -653,6 +764,52 @@ export default function Configurator() {
           )}
         </aside>
       </div>
+
+      {/* Название сохраняемой сборки */}
+      {saveOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          onClick={(e) => e.target === e.currentTarget && !saving && setSaveOpen(false)}
+          role="presentation"
+        >
+          <form
+            onSubmit={(e) => { e.preventDefault(); void handleSave() }}
+            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+          >
+            <h2 className="text-base font-semibold text-[#16181D]">Сохранить сборку</h2>
+            <label htmlFor="save-build-name" className="mt-4 block text-sm font-medium text-[#16181D]">
+              Название сборки
+            </label>
+            <input
+              id="save-build-name"
+              autoFocus
+              required
+              maxLength={150}
+              value={saveName}
+              onChange={(e) => setSaveName(e.target.value)}
+              placeholder="Например, Игровой ПК"
+              className="mt-2 w-full rounded-lg border border-[#E8E9EE] px-3 py-2.5 text-sm outline-none focus:border-[#2E44D6]"
+            />
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSaveOpen(false)}
+                disabled={saving}
+                className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm text-[#16181D] hover:bg-[#F5F6F8]"
+              >
+                Отмена
+              </button>
+              <button
+                type="submit"
+                disabled={saving || !saveName.trim()}
+                className="rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8] disabled:opacity-60"
+              >
+                {saving ? 'Сохраняем…' : 'Сохранить'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Список для заказа */}
       {orderOpen && (
@@ -685,6 +842,7 @@ export default function Configurator() {
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-[#16181D]">
                       {item?.component.name}
+                      {item && (cat === 'memory' || cat === 'storage') && item.quantity > 1 ? ` × ${item.quantity}` : ''}
                     </span>
                     <span className="text-xs text-[#6B6F7B]">
                       {item?.component.price_source?.store ?? 'цена не определена'}
@@ -702,7 +860,7 @@ export default function Configurator() {
                 >
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-[#16181D]">
-                      {item.component.name}
+                      {item.component.name}{(item.quantity ?? 1) > 1 ? ` × ${item.quantity}` : ''}
                     </span>
                     <span className="text-xs text-[#6B6F7B]">
                       {item.component.price_source?.store ?? 'цена не определена'}

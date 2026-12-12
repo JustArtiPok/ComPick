@@ -82,7 +82,8 @@ def component_to_dict(c: Component, with_offers: bool = False):
         "category": c.category.value,
         "best_price": float(best.price) if best else None,
         "price_source": ({"store": best.store.name, "updated_at": best.updated_at.isoformat(),
-                          "is_demo": best.is_demo} if best else None),
+                          "is_demo": best.is_demo, "availability": best.availability.value,
+                          "url": best.url} if best else None),
         "power_draw_wt": c.getPowerDraw(),
     }
     if isinstance(c, Processor):
@@ -93,7 +94,8 @@ def component_to_dict(c: Component, with_offers: bool = False):
                  max_memory_frequency_mhz=c.max_memory_frequency_mhz)
     if c.category == ComponentCategory.MEMORY:
         d.update(memory_type=c.memory_type, capacity_gb=c.capacity_gb,
-                 modules_count=c.modules_count, frequency_mhz=c.frequency_mhz)
+                 modules_count=c.modules_count, frequency_mhz=c.frequency_mhz,
+                 price_per_module=(float(best.price / c.modules_count) if best else None))
     if isinstance(c, VideoCard):
         d.update(tdp_watts=c.tdp_watts, length_mm=c.length_mm)
     if isinstance(c, PowerSupply):
@@ -117,8 +119,11 @@ def result_to_dict(r: CompatibilityResult):
 
 
 def build_item_to_dict(item):
+    unit_price = item.getUnitPrice()
     return {
         "component": component_to_dict(item.component),
+        "quantity": item.getQuantity(),
+        "unit_price": float(unit_price) if unit_price is not None else None,
         "price": float(item.getPrice()) if item.getPrice() is not None else None,
     }
 
@@ -292,8 +297,9 @@ def require_user(authorization: str | None) -> dict:
 
 @app.post("/api/auth/register", status_code=201)
 def register(body: AuthRequest):
-    if "@" not in body.email or len(body.password) < 6:
-        raise HTTPException(400, "укажите корректную почту и пароль от 6 символов")
+    # В интерфейсе используется логин; поле email оставлено для совместимости API и схемы БД.
+    if len(body.email.strip()) < 3 or len(body.password) < 6:
+        raise HTTPException(400, "укажите логин от 3 символов и пароль от 6 символов")
     try:
         user = auth_store.register(body.email, body.password)
     except ValueError as e:
@@ -306,7 +312,7 @@ def register(body: AuthRequest):
 def login(body: AuthRequest):
     token = auth_store.login(body.email, body.password)
     if token is None:
-        raise HTTPException(401, "неверная почта или пароль")
+        raise HTTPException(401, "неверный логин или пароль")
     return {"token": token, "user": auth_store.user_by_token(token)}
 
 
@@ -350,16 +356,32 @@ def list_my_builds(authorization: str | None = Header(default=None)):
     out = []
     for rec in auth_store.list_builds(user["id"]):
         ids = [f"db-{i}" if isinstance(i, int) else i for i in rec["component_ids"]]
-        comps = [by_id[cid] for cid in ids if cid in by_id]
-        total = sum((c.getBestOffer(now()).price for c in comps if c.getBestOffer(now())),
-                    start=Decimal(0))
+        ids = [cid for cid in ids if cid in by_id]
+        items = []
+        total = Decimal(0)
+        for cid in dict.fromkeys(ids):
+            component = by_id[cid]
+            count = ids.count(cid)
+            best = component.getBestOffer(now())
+            data = component_to_dict(component)
+            if component.category == ComponentCategory.MEMORY:
+                # Первая запись — исходный комплект, остальные — по одной планке.
+                quantity = component.modules_count + count - 1
+                data["selected_quantity"] = quantity
+                if best:
+                    total += best.price / component.modules_count * quantity
+            else:
+                data["selected_quantity"] = count
+                if best:
+                    total += best.price * count
+            items.append(data)
         out.append({
             "id": rec["id"], "name": rec["name"],
             "target_budget": rec.get("target_budget"),
             "created_at": rec.get("created_at"),
-            "component_ids": [c.id for c in comps],
-            "items": [component_to_dict(c) for c in comps],
-            "total_price": float(total) if comps else None,
+            "component_ids": ids,
+            "items": items,
+            "total_price": float(total) if items else None,
         })
     return {"items": out}
 

@@ -95,7 +95,10 @@ export default function Account() {
               <ul className="mt-3 space-y-1 text-xs text-[#6B6F7B]">
                 {b.items.map((c) => (
                   <li key={c.id} className="flex justify-between gap-3">
-                    <span>{CATEGORY_LABEL[c.category]}</span>
+                    <span>
+                      {CATEGORY_LABEL[c.category]}
+                      {(c.selected_quantity ?? 1) > 1 && ` · ${c.selected_quantity} ${c.category === 'memory' ? 'план.' : 'шт.'}`}
+                    </span>
                     <span className="truncate text-[#16181D]">{c.name}</span>
                   </li>
                 ))}

@@ -44,7 +44,17 @@ export interface Component {
   brand: string
   category: Category
   best_price: number | null
-  price_source: { store: string; updated_at: string; is_demo: boolean } | null
+  /** Цена одной планки для оперативной памяти */
+  price_per_module?: number | null
+  /** Количество в сохранённой сборке: планок памяти или накопителей */
+  selected_quantity?: number
+  price_source: {
+    store: string
+    updated_at: string
+    is_demo: boolean
+    availability: string
+    url: string | null
+  } | null
   power_draw_wt: number
   socket?: string
   tdp_watts?: number
@@ -78,6 +88,11 @@ export interface CompatibilityResult {
 
 export interface BuildItem {
   component: Component
+  /** Планок памяти или накопителей данной модели */
+  quantity: number
+  /** Цена одной планки памяти или одного накопителя */
+  unit_price: number | null
+  /** Стоимость с учётом количества */
   price: number | null
 }
 

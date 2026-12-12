@@ -105,15 +105,23 @@ class CompatibilityService:
                     action=f"обновите BIOS до версии {min_bios} или выберите плату с поддержкой «из коробки»",
                 ))
 
-        # Правило 3: оперативная память
+        # Правило 3: оперативная память (включая дополнительные планки)
         if isinstance(mb, Motherboard) and ram is not None:
-            status, freq_warnings = mb.checkMemory(ram)
-            problems = self._memory_problems(ram, mb)
+            current_memory = build.items.get(ComponentCategory.MEMORY)
+            modules_count = (current_memory.getQuantity()
+                             if current_memory is not None else ram.modules_count)
+            if new_component is not None and new_component.category == ComponentCategory.MEMORY:
+                same_memory = (current_memory is not None
+                               and current_memory.component.id == new_component.id)
+                modules_count = (current_memory.getQuantity() + 1 if same_memory
+                                 else new_component.modules_count)
+            status, freq_warnings = mb.checkMemory(ram, modules_count)
+            problems = self._memory_problems(ram, mb, modules_count)
             if status == CompatibilityStatus.INCOMPATIBLE:
                 text = {
                     "type": f"плата поддерживает {mb.memory_type}, а выбрана память {ram.memory_type}",
-                    "slots": f"планок {ram.modules_count}, а слотов на плате {mb.memory_slots}",
-                    "capacity": f"объём {ram.getTotalCapacityGb()} ГБ превышает максимум платы ({mb.max_memory_gb} ГБ)",
+                    "slots": f"планок {modules_count}, а слотов на плате {mb.memory_slots}",
+                    "capacity": f"объём {ram.capacity_gb * modules_count} ГБ превышает максимум платы ({mb.max_memory_gb} ГБ)",
                 }
                 for key in problems:
                     warnings.append(CompatibilityWarning(
@@ -176,12 +184,12 @@ class CompatibilityService:
         return next((w for w in result.warnings if w.code.startswith("psu_")), None)
 
     @staticmethod
-    def _memory_problems(ram, mb) -> list:
+    def _memory_problems(ram, mb, modules_count: int) -> list:
         problems = []
         if ram.memory_type != mb.memory_type:
             problems.append("type")
-        if ram.modules_count > mb.memory_slots:
+        if modules_count > mb.memory_slots:
             problems.append("slots")
-        if ram.getTotalCapacityGb() > mb.max_memory_gb:
+        if ram.capacity_gb * modules_count > mb.max_memory_gb:
             problems.append("capacity")
         return problems

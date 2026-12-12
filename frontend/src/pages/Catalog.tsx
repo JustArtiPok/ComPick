@@ -17,7 +17,7 @@ const CATEGORIES: Category[] = [
 const CATEGORY_PLURAL: Record<Category, string> = {
   processor: 'Процессоры',
   motherboard: 'Материнские платы',
-  memory: 'Память',
+  memory: 'Оперативная память',
   video_card: 'Видеокарты',
   power_supply: 'Блоки питания',
   case: 'Корпуса',
@@ -63,7 +63,7 @@ export default function Catalog() {
     <main className="mx-auto max-w-6xl px-4 py-8">
       <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Каталог комплектующих</h1>
       <p className="mt-2 text-sm text-[#6B6F7B]">
-        Характеристики и предложения магазинов. Лучшая цена выбирается среди товаров в наличии
+        Характеристики и предложения магазинов. Для оперативной памяти указана цена за планку
       </p>
 
       {error && (
@@ -135,7 +135,16 @@ export default function Catalog() {
                   <span className="text-sm font-semibold text-[#16181D]">{c.name}</span>
                   <span className="text-sm text-[#6B6F7B]">{specLine(c)}</span>
                   <span className="text-sm font-semibold text-[#16181D]">
-                    {c.best_price != null ? formatPrice(c.best_price) : (
+                    {c.best_price != null ? (
+                      <>
+                        {formatPrice(c.category === 'memory' ? c.price_per_module : c.best_price)}
+                        {c.category === 'memory' && (
+                          <span className="block text-xs font-normal text-[#6B6F7B]">
+                            за планку · комплект {formatPrice(c.best_price)}
+                          </span>
+                        )}
+                      </>
+                    ) : (
                       <span className="rounded-full bg-[#F5F6F8] px-2 py-0.5 text-xs font-medium text-[#6B6F7B]">
                         Цена не определена
                       </span>
