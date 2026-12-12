@@ -96,8 +96,8 @@ def load_catalog() -> list[Component]:
                       for r in cur.fetchall()]
         by_db_id = {int(c.id.removeprefix("db-")): c for c in components}
         cur.execute(
-            "SELECT offer_id, component_id, store_id, price, availability, checked_at "
-            "FROM store_offers")
+            "SELECT offer_id, component_id, store_id, price, availability, checked_at, "
+            "product_url FROM store_offers")
         for r in cur.fetchall():
             offer = PriceOffer(
                 id=f"db-offer-{r['offer_id']}",
@@ -107,6 +107,7 @@ def load_catalog() -> list[Component]:
                 availability=Availability(r["availability"]),
                 updated_at=r["checked_at"],
                 is_demo=True,
+                url=r["product_url"],
             )
             by_db_id[r["component_id"]].offers.append(offer)
             stores[r["store_id"]]._offers.append(offer)

@@ -2,7 +2,6 @@ import { Routes, Route } from 'react-router'
 import SiteHeader from '@/components/SiteHeader'
 import MetrikaTracker from '@/components/MetrikaTracker'
 import Home from '@/pages/Home'
-import Pick from '@/pages/Pick'
 import Configurator from '@/pages/Configurator'
 import ReplaceComponent from '@/pages/ReplaceComponent'
 import Catalog from '@/pages/Catalog'
@@ -10,6 +9,8 @@ import ComponentDetail from '@/pages/ComponentDetail'
 import ReadyBuilds from '@/pages/ReadyBuilds'
 import Help from '@/pages/Help'
 import AboutData from '@/pages/AboutData'
+import Login from '@/pages/Login'
+import Account from '@/pages/Account'
 
 export default function App() {
   return (
@@ -18,7 +19,6 @@ export default function App() {
       <SiteHeader />
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/pick" element={<Pick />} />
         <Route path="/configurator" element={<Configurator />} />
         <Route path="/configurator/replace/:category" element={<ReplaceComponent />} />
         <Route path="/catalog" element={<Catalog />} />
@@ -26,6 +26,8 @@ export default function App() {
         <Route path="/builds" element={<ReadyBuilds />} />
         <Route path="/help" element={<Help />} />
         <Route path="/help/data" element={<AboutData />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/account" element={<Account />} />
       </Routes>
     </div>
   )

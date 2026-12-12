@@ -25,6 +25,21 @@ CREATE TABLE users (
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------
+-- Сессии личного кабинета (токен Bearer, срок жизни 30 дней)
+-- ------------------------------------------------------------
+CREATE TABLE sessions (
+    token       VARCHAR(64)  NOT NULL,
+    user_id     INT          NOT NULL,
+    expires_at  DATETIME     NOT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (token),
+    KEY idx_sessions_user (user_id),
+    CONSTRAINT fk_sessions_user
+        FOREIGN KEY (user_id) REFERENCES users (user_id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ------------------------------------------------------------
 -- Категории комплектующих
 -- ------------------------------------------------------------
 CREATE TABLE component_categories (

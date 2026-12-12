@@ -1,0 +1,125 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
+import { CATEGORY_LABEL, formatPrice } from '@/lib/labels'
+import type { SavedBuild } from '@/types/api'
+
+export default function Account() {
+  const { user, ready, logout } = useAuth()
+  const navigate = useNavigate()
+  const [builds, setBuilds] = useState<SavedBuild[] | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const load = useCallback(() => {
+    api.listMyBuilds()
+      .then((r) => setBuilds(r.items))
+      .catch(() => setBuilds([]))
+  }, [])
+
+  useEffect(() => {
+    if (ready && !user) navigate('/login', { state: { next: '/account' }, replace: true })
+    if (user) load()
+  }, [user, ready, navigate, load])
+
+  async function openInConfigurator(saved: SavedBuild) {
+    // Материализуем сохранённую сборку через обычные эндпоинты конфигуратора
+    const build = await api.createBuild()
+    for (const cid of saved.component_ids) {
+      await api.addComponent(build.id, cid).catch(() => {})
+    }
+    sessionStorage.setItem('compick.buildId', build.id)
+    if (saved.target_budget) sessionStorage.setItem('compick.budget', String(saved.target_budget))
+    navigate('/configurator')
+  }
+
+  async function handleDelete(id: number) {
+    await api.deleteMyBuild(id)
+    setNotice('Сборка удалена.')
+    load()
+  }
+
+  if (!user) return null
+
+  return (
+    <main className="mx-auto max-w-6xl px-4 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Личный кабинет</h1>
+          <p className="mt-1 text-sm text-[#6B6F7B]">{user.email}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => { void logout().then(() => navigate('/')) }}
+          className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]"
+        >
+          Выйти
+        </button>
+      </div>
+
+      {notice && (
+        <p role="status" className="mt-4 rounded-lg bg-[#E7F6EC] px-3 py-2 text-sm text-[#1E8E4B]">
+          {notice}
+        </p>
+      )}
+
+      <h2 className="mt-8 text-lg font-semibold text-[#16181D]">Мои сборки</h2>
+      {builds === null ? (
+        <p className="mt-4 text-sm text-[#6B6F7B]">Загружаем…</p>
+      ) : builds.length === 0 ? (
+        <div className="mt-4 rounded-2xl border border-dashed border-[#E8E9EE] p-8 text-center">
+          <p className="text-sm text-[#6B6F7B]">Пока пусто. Соберите ПК и нажмите «Сохранить».</p>
+          <Link
+            to="/configurator"
+            className="mt-4 inline-block rounded-xl bg-[#2E44D6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2539B8]"
+          >
+            Открыть конфигуратор
+          </Link>
+        </div>
+      ) : (
+        <ul className="mt-4 grid gap-4 md:grid-cols-2">
+          {builds.map((b) => (
+            <li key={b.id} className="rounded-2xl border border-[#E8E9EE] bg-white p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-base font-semibold text-[#16181D]">{b.name}</p>
+                  <p className="mt-0.5 text-xs text-[#6B6F7B]">
+                    {b.created_at ? new Date(b.created_at).toLocaleDateString('ru-RU') : ''}
+                    {' · '}{b.items.length} шт.
+                  </p>
+                </div>
+                <span className="shrink-0 text-lg font-bold text-[#16181D]">
+                  {formatPrice(b.total_price)}
+                </span>
+              </div>
+              <ul className="mt-3 space-y-1 text-xs text-[#6B6F7B]">
+                {b.items.map((c) => (
+                  <li key={c.id} className="flex justify-between gap-3">
+                    <span>{CATEGORY_LABEL[c.category]}</span>
+                    <span className="truncate text-[#16181D]">{c.name}</span>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-4 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => openInConfigurator(b)}
+                  className="flex-1 rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8]"
+                >
+                  Открыть
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(b.id)}
+                  className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                >
+                  Удалить
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </main>
+  )
+}

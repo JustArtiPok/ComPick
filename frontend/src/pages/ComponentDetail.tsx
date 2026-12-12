@@ -4,7 +4,7 @@ import { api } from '@/lib/api'
 import { CATEGORY_LABEL, formatPrice } from '@/lib/labels'
 import type { Component } from '@/types/api'
 
-/** Куда ведёт «Перейти в магазин» — сайты магазинов из каталога */
+/** Куда ведёт «К товару в магазине» — сайты магазинов из каталога */
 const STORE_URL: Record<string, string> = {
   DNS: 'https://www.dns-shop.ru',
   Ситилинк: 'https://www.citilink.ru',
@@ -128,7 +128,7 @@ export default function ComponentDetail() {
           <ul className="divide-y divide-[#F0F1F4]">
             {offers.map((o, i) => {
               const s = offerStatus(o)
-              const url = STORE_URL[o.store_name]
+              const url = o.url ?? STORE_URL[o.store_name]
               return (
                 <li
                   key={o.store_id}
@@ -158,7 +158,7 @@ export default function ComponentDetail() {
                           : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
                       }`}
                     >
-                      Перейти в магазин
+                      К товару в магазине
                     </a>
                   ) : (
                     <span />
@@ -173,7 +173,7 @@ export default function ComponentDetail() {
             )}
           </ul>
           <p className="mt-3 text-xs text-[#9AA0AB]">
-            Кнопка откроет страницу магазина в новой вкладке
+            Кнопка откроет страницу товара в магазине в новой вкладке
           </p>
         </section>
       </div>

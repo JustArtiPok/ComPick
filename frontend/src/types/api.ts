@@ -19,6 +19,23 @@ export interface PriceOffer {
   age_hours: number
   is_stale: boolean
   is_demo: boolean
+  /** Ссылка на страницу товара в магазине */
+  url: string | null
+}
+
+export interface User {
+  id: number
+  email: string
+}
+
+export interface SavedBuild {
+  id: number
+  name: string
+  target_budget: number | null
+  created_at: string | null
+  component_ids: string[]
+  items: Component[]
+  total_price: number | null
 }
 
 export interface Component {

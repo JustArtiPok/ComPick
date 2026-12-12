@@ -5,7 +5,9 @@ import type {
   Category,
   Component,
   Recommendation,
+  SavedBuild,
   UsageProfile,
+  User,
 } from '@/types/api'
 
 // Читаем базовый URL бэкенда из переменных окружения Vercel.
@@ -13,10 +15,25 @@ import type {
 // чтобы запросы шли через прокси Vite.
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
 
+const TOKEN_KEY = 'compick.token'
+
+export function getToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY)
+}
+
+export function setToken(token: string | null) {
+  if (token) localStorage.setItem(TOKEN_KEY, token)
+  else localStorage.removeItem(TOKEN_KEY)
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   // Склеиваем базовый URL (если он есть) и путь к эндпоинту
+  const token = getToken()
   const res = await fetch(`${API_BASE}${url}`, {
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     ...init,
   })
   if (!res.ok) {
@@ -85,5 +102,47 @@ export const api = {
         }),
       },
     )
+  },
+
+  // ---------- Личный кабинет ----------
+  register(email: string, password: string) {
+    return request<{ token: string; user: User }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    })
+  },
+
+  login(email: string, password: string) {
+    return request<{ token: string; user: User }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    })
+  },
+
+  logout() {
+    return request<{ status: string }>('/api/auth/logout', { method: 'POST' })
+  },
+
+  me() {
+    return request<User>('/api/auth/me')
+  },
+
+  listMyBuilds() {
+    return request<{ items: SavedBuild[] }>('/api/me/builds')
+  },
+
+  saveMyBuild(name: string, componentIds: string[], targetBudget?: number) {
+    return request<{ id: number; name: string }>('/api/me/builds', {
+      method: 'POST',
+      body: JSON.stringify({
+        name,
+        component_ids: componentIds,
+        ...(targetBudget ? { target_budget: targetBudget } : {}),
+      }),
+    })
+  },
+
+  deleteMyBuild(id: number) {
+    return request<{ status: string }>(`/api/me/builds/${id}`, { method: 'DELETE' })
   },
 }

@@ -61,6 +61,7 @@ class PriceOffer:
     availability: Availability = Availability.IN_STOCK
     updated_at: datetime = field(default_factory=datetime.now)
     is_demo: bool = True
+    url: str | None = None  # ссылка на страницу товара в магазине (store_offers.product_url)
 
     def isAvailable(self) -> bool:
         return self.availability == Availability.IN_STOCK

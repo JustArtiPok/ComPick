@@ -10,10 +10,11 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+from .auth import auth_store
 from .catalog_data import PROFILES, build_catalog
 from .domain import (
     CompatibilityStatus,
@@ -70,6 +71,7 @@ def offer_to_dict(o):
         "age_hours": round(o.getAgeHours(now()), 1),
         "is_stale": o.isStale(now()),
         "is_demo": o.is_demo,
+        "url": o.url,  # страница товара в магазине (не просто сайт магазина)
     }
 
 
@@ -267,6 +269,107 @@ def recommend_by_purpose(body: PurposeRequest):
 def list_profiles():
     return [{"id": p.id, "name": p.name, "priority_category": p.priority_category.value}
             for p in PROFILES]
+
+
+# ---------- Личный кабинет (регистрация, вход, сохранённые сборки) ----------
+class AuthRequest(BaseModel):
+    email: str
+    password: str
+
+
+def bearer_token(authorization: str | None) -> str | None:
+    if authorization and authorization.startswith("Bearer "):
+        return authorization.removeprefix("Bearer ").strip()
+    return None
+
+
+def require_user(authorization: str | None) -> dict:
+    user = auth_store.user_by_token(bearer_token(authorization))
+    if user is None:
+        raise HTTPException(401, "нужно войти в личный кабинет")
+    return user
+
+
+@app.post("/api/auth/register", status_code=201)
+def register(body: AuthRequest):
+    if "@" not in body.email or len(body.password) < 6:
+        raise HTTPException(400, "укажите корректную почту и пароль от 6 символов")
+    try:
+        user = auth_store.register(body.email, body.password)
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
+    token = auth_store.login(body.email, body.password)
+    return {"token": token, "user": user}
+
+
+@app.post("/api/auth/login")
+def login(body: AuthRequest):
+    token = auth_store.login(body.email, body.password)
+    if token is None:
+        raise HTTPException(401, "неверная почта или пароль")
+    return {"token": token, "user": auth_store.user_by_token(token)}
+
+
+@app.post("/api/auth/logout")
+def logout(authorization: str | None = Header(default=None)):
+    token = bearer_token(authorization)
+    if token:
+        auth_store.logout(token)
+    return {"status": "ok"}
+
+
+@app.get("/api/auth/me")
+def me(authorization: str | None = Header(default=None)):
+    return require_user(authorization)
+
+
+class SaveBuildRequest(BaseModel):
+    name: str
+    component_ids: list[str]
+    target_budget: int | None = None
+
+
+@app.post("/api/me/builds", status_code=201)
+def save_my_build(body: SaveBuildRequest, authorization: str | None = Header(default=None)):
+    user = require_user(authorization)
+    known = {c.id for c in catalog}
+    unknown = [cid for cid in body.component_ids if cid not in known]
+    if unknown:
+        raise HTTPException(400, f"неизвестные комплектующие: {', '.join(unknown)}")
+    # В MySQL id числовые (component_id), в демо-каталоге — строковые
+    ids: list = [int(cid.removeprefix("db-")) if cid.startswith("db-") else cid
+                 for cid in body.component_ids]
+    return auth_store.save_build(user["id"], body.name.strip() or "Моя сборка",
+                                 ids, body.target_budget)
+
+
+@app.get("/api/me/builds")
+def list_my_builds(authorization: str | None = Header(default=None)):
+    user = require_user(authorization)
+    by_id = {c.id: c for c in catalog}
+    out = []
+    for rec in auth_store.list_builds(user["id"]):
+        ids = [f"db-{i}" if isinstance(i, int) else i for i in rec["component_ids"]]
+        comps = [by_id[cid] for cid in ids if cid in by_id]
+        total = sum((c.getBestOffer(now()).price for c in comps if c.getBestOffer(now())),
+                    start=Decimal(0))
+        out.append({
+            "id": rec["id"], "name": rec["name"],
+            "target_budget": rec.get("target_budget"),
+            "created_at": rec.get("created_at"),
+            "component_ids": [c.id for c in comps],
+            "items": [component_to_dict(c) for c in comps],
+            "total_price": float(total) if comps else None,
+        })
+    return {"items": out}
+
+
+@app.delete("/api/me/builds/{build_id}")
+def delete_my_build(build_id: int, authorization: str | None = Header(default=None)):
+    user = require_user(authorization)
+    if not auth_store.delete_build(user["id"], build_id):
+        raise HTTPException(404, "сохранённая сборка не найдена")
+    return {"status": "ok"}
 
 
 @app.get("/health")

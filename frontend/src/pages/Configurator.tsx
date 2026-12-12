@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
+import CategoryIcon from '@/components/CategoryIcon'
 import { WARNING_HINT } from '@/lib/glossary'
 import { BUILD_CATEGORIES, CATEGORY_LABEL, capitalize, formatPrice, specLine } from '@/lib/labels'
 import type {
@@ -45,6 +47,8 @@ export default function Configurator() {
   const [orderOpen, setOrderOpen] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [fatal, setFatal] = useState<string | null>(null)
+  const { user } = useAuth()
+  const [saving, setSaving] = useState(false)
 
   const refresh = useCallback(async (id: string) => {
     const b = await api.getBuild(id)
@@ -134,6 +138,32 @@ export default function Configurator() {
     await refresh(build.id)
   }
 
+  async function handleSave() {
+    if (!build) return
+    if (!user) {
+      navigate('/login', { state: { next: '/configurator' } })
+      return
+    }
+    const ids = [
+      ...Object.values(build.items).map((i) => i?.component.id),
+      ...(build.storage_items ?? []).slice(1).map((i) => i.component.id),
+    ].filter((id): id is string => Boolean(id))
+    if (ids.length === 0) {
+      setNotice('Сборка пуста — сначала добавьте детали.')
+      return
+    }
+    setSaving(true)
+    try {
+      const name = `Сборка от ${new Date().toLocaleDateString('ru-RU')}`
+      await api.saveMyBuild(name, ids, budget)
+      setNotice('Сборка сохранена в личном кабинете.')
+    } catch {
+      setNotice('Не удалось сохранить — сервер недоступен.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   function showPrices(componentId: string) {
     api.componentDetail(componentId).then(setPricePanel).catch(() => {})
   }
@@ -195,8 +225,8 @@ export default function Configurator() {
     return (
       <div className="space-y-3">
         {storages.length === 0 && (
-          <div className="flex items-center gap-4 rounded-xl border border-dashed border-[#E8E9EE] bg-white px-4 py-3">
-            <span className="w-28 shrink-0 text-xs text-[#6B6F7B]">{CATEGORY_LABEL.storage}</span>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
+            <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-[#16181D]">Не выбрано</span>
               <span className="block text-xs text-[#6B6F7B]">SSD (M.2/SATA) и HDD можно совмещать</span>
@@ -213,9 +243,9 @@ export default function Configurator() {
         {storages.map((s) => (
           <div
             key={s.component.id}
-            className="flex items-center gap-4 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3"
+            className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4"
           >
-            <span className="w-28 shrink-0 text-xs text-[#6B6F7B]">{CATEGORY_LABEL.storage}</span>
+            <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
             <button type="button" onClick={() => showPrices(s.component.id)} className="min-w-0 flex-1 text-left">
               <span className="block truncate text-sm font-semibold text-[#16181D]">
                 {s.component.name}
@@ -279,10 +309,11 @@ export default function Configurator() {
         <div className="flex gap-2">
           <button
             type="button"
-            onClick={() => setNotice('Сборка сохранена на сервере.')}
+            onClick={handleSave}
+            disabled={saving}
             className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8] focus-visible:outline-2 focus-visible:outline-[#2E44D6]"
           >
-            Сохранить
+            {saving ? 'Сохраняем…' : user ? 'Сохранить' : 'Войти и сохранить'}
           </button>
           <button
             type="button"
@@ -311,8 +342,8 @@ export default function Configurator() {
             const hasNotice = rowWarnings.length > 0
             return (
               <div key={cat}>
-                <div className="flex items-center gap-4 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3">
-                  <span className="w-28 shrink-0 text-xs text-[#6B6F7B]">{CATEGORY_LABEL[cat]}</span>
+                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
+                  <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category={cat} />{CATEGORY_LABEL[cat]}</span>
                   {item ? (
                     <>
                       <button
@@ -420,7 +451,7 @@ export default function Configurator() {
                 {bad && (
                   <div className="mt-2 rounded-xl border border-[#F3C1BD] bg-[#FFF7F6] p-4">
                     <div className="flex items-center gap-4">
-                      <span className="w-28 shrink-0 text-xs text-[#6B6F7B]">{CATEGORY_LABEL[cat]}</span>
+                      <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category={cat} />{CATEGORY_LABEL[cat]}</span>
                       <div className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-[#16181D]">
                           {bad.component.name}
@@ -591,8 +622,19 @@ export default function Configurator() {
                 {[...pricePanel.offers]
                   .sort((a, b) => a.price - b.price)
                   .map((o, i) => (
-                    <li key={o.store_id} className="flex items-center justify-between">
-                      <span className="text-[#6B6F7B]">{o.store_name}</span>
+                    <li key={o.store_id} className="flex items-center justify-between gap-2">
+                      {o.url ? (
+                        <a
+                          href={o.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#2E44D6] hover:underline"
+                        >
+                          {o.store_name} ↗
+                        </a>
+                      ) : (
+                        <span className="text-[#6B6F7B]">{o.store_name}</span>
+                      )}
                       <span className="font-medium text-[#16181D]">
                         {formatPrice(o.price)}
                         {i === 0 && !o.is_stale && (
