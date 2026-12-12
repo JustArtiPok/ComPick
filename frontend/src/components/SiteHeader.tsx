@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Menu, UserRound, X } from 'lucide-react'
+import { Layers, Menu, Search, UserRound, X } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { useAuth } from '@/lib/auth'
 
@@ -14,20 +14,28 @@ export default function SiteHeader() {
   const [open, setOpen] = useState(false)
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `whitespace-nowrap text-sm transition-colors hover:text-[#16181D] ${
-      isActive ? 'font-medium text-[#16181D]' : 'text-[#6B6F7B]'
+    `flex h-[73px] items-center whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8] ${
+      isActive
+        ? 'border-[#6246d8] font-medium text-[#6246d8]'
+        : 'border-transparent text-[#6f7080] hover:text-[#17192a]'
     }`
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E8E9EE] bg-white/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 md:gap-8">
-        <NavLink to="/" className="flex shrink-0 items-center gap-2" onClick={() => setOpen(false)}>
-          <span className="inline-block h-6 w-6 rounded-[6px] bg-[#2E44D6]" aria-hidden />
-          <span className="text-lg font-semibold tracking-tight text-[#16181D]">ComPick</span>
+    <header className="sticky top-0 z-40 border-b border-[#e9e7f1] bg-[#fbfaff]/95 backdrop-blur">
+      <div className="mx-auto flex h-[73px] max-w-[1440px] items-center gap-3 px-5 sm:px-8 lg:px-12">
+        <NavLink
+          to="/"
+          aria-label="ComPick — на главную"
+          className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6246d8]"
+          onClick={() => setOpen(false)}
+        >
+          <span className="flex size-8 items-center justify-center rounded-[9px] bg-[#6246d8] text-[#fff]" aria-hidden>
+            <Layers size={19} strokeWidth={2} />
+          </span>
+          <span className="text-xl font-bold tracking-[-0.035em] text-[#17192a]">ComPick</span>
         </NavLink>
 
-        {/* Десктоп/ноутбук: обычная навигация */}
-        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-7 md:flex">
+        <nav aria-label="Основная навигация" className="hidden min-w-0 flex-1 items-center justify-center gap-8 md:flex">
           {NAV.map((item) => (
             <NavLink key={item.to} to={item.to} className={linkCls}>
               {item.label}
@@ -35,28 +43,37 @@ export default function SiteHeader() {
           ))}
         </nav>
 
-        <NavLink
-          to={user ? '/account' : '/login'}
-          className="ml-auto flex shrink-0 items-center gap-2 rounded-lg border border-[#E8E9EE] px-3 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8] md:ml-0"
-        >
-          <UserRound size={16} aria-hidden />
-          <span className="max-w-40 truncate">{user ? user.email : 'Войти'}</span>
-        </NavLink>
-
-        {/* Телефон: гамбургер */}
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
-          aria-expanded={open}
-          className="shrink-0 rounded-lg border border-[#E8E9EE] p-2 text-[#16181D] hover:bg-[#F5F6F8] md:hidden"
-        >
-          {open ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
-        </button>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
+          <NavLink
+            to="/catalog"
+            aria-label="Поиск по каталогу"
+            title="Поиск по каталогу"
+            className="flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
+          >
+            <Search size={19} aria-hidden />
+          </NavLink>
+          <NavLink
+            to={user ? '/account' : '/login'}
+            aria-label={user ? `Личный кабинет: ${user.email}` : 'Войти в личный кабинет'}
+            title={user ? user.email : 'Войти'}
+            className="flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
+          >
+            <UserRound size={20} aria-hidden />
+          </NavLink>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
+            aria-expanded={open}
+            className="flex size-11 items-center justify-center rounded-full text-[#17192a] transition hover:bg-[#eeebf8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8] md:hidden"
+          >
+            {open ? <X size={21} aria-hidden /> : <Menu size={21} aria-hidden />}
+          </button>
+        </div>
       </div>
 
       {open && (
-        <nav className="border-t border-[#E8E9EE] bg-white px-4 py-3 md:hidden">
+        <nav aria-label="Мобильная навигация" className="border-t border-[#e9e7f1] bg-[#fbfaff] px-5 py-3 md:hidden">
           <ul className="space-y-1">
             {NAV.map((item) => (
               <li key={item.to}>
@@ -64,8 +81,8 @@ export default function SiteHeader() {
                   to={item.to}
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
-                    `block rounded-lg px-3 py-2.5 text-sm ${
-                      isActive ? 'bg-[#F5F6F8] font-medium text-[#16181D]' : 'text-[#6B6F7B]'
+                    `block min-h-11 rounded-xl px-4 py-3 text-sm ${
+                      isActive ? 'bg-[#eeebf8] font-medium text-[#6246d8]' : 'text-[#5f6171]'
                     }`
                   }
                 >
