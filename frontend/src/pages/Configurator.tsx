@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import CategoryIcon from '@/components/CategoryIcon'
+import ComponentImage from '@/components/ComponentImage'
 import { WARNING_HINT } from '@/lib/glossary'
+import { budgetExplanation, COMPONENT_GUIDES } from '@/lib/componentGuides'
 import { BUILD_CATEGORIES, CATEGORY_LABEL, capitalize, formatPrice, specLine } from '@/lib/labels'
 import type {
   Build,
@@ -22,6 +24,15 @@ interface Alternative {
   price: number | null
 }
 
+interface BuildDraft {
+  componentIds: string[]
+  purposes: string[]
+  budget: number
+  lockedComponentIds: string[]
+  memoryCapacityGb: number | null
+}
+
+const DRAFT_KEY = 'compick.draft'
 const EMPTY_HINT: Partial<Record<Category, string>> = {
   processor: 'Нужен для проверки сокета и расчёта мощности',
   motherboard: 'Нужна для проверки сокета и типа памяти',
@@ -33,12 +44,45 @@ const EMPTY_HINT: Partial<Record<Category, string>> = {
 /** Предупреждения, при которых строка помечается «Не подтверждается» */
 const UNKNOWN_CODES = new Set(['cpu_support_unknown', 'cpu_not_supported'])
 
+function readDraft(): BuildDraft | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY)
+    if (raw) {
+      const saved = JSON.parse(raw) as Partial<BuildDraft>
+      return {
+        componentIds: saved.componentIds ?? [],
+        purposes: saved.purposes ?? ['игры'],
+        budget: saved.budget ?? 80_000,
+        lockedComponentIds: saved.lockedComponentIds ?? [],
+        memoryCapacityGb: saved.memoryCapacityGb ?? null,
+      }
+    }
+    const oldPurpose = sessionStorage.getItem('compick.purpose') || 'игры'
+    const storedPurposes = sessionStorage.getItem('compick.purposes')
+    return {
+      componentIds: [],
+      purposes: storedPurposes ? JSON.parse(storedPurposes) as string[] : [oldPurpose],
+      budget: Number(sessionStorage.getItem('compick.budget')) || 80_000,
+      lockedComponentIds: [],
+      memoryCapacityGb: null,
+    }
+  } catch {
+    return null
+  }
+}
+
 export default function Configurator() {
   const navigate = useNavigate()
   const location = useLocation()
+  const draftAtStart = useRef(readDraft()).current
+  const initStarted = useRef(false)
+  const recommendationVersion = useRef(0)
+  const skipInitialRecommendation = useRef(Boolean(draftAtStart?.componentIds.length))
   const [build, setBuild] = useState<Build | null>(null)
-  const [budget, setBudget] = useState(() => Number(sessionStorage.getItem('compick.budget')) || 80_000)
-  const [purpose, setPurpose] = useState(() => sessionStorage.getItem('compick.purpose') || 'игры')
+  const [budget, setBudget] = useState(draftAtStart?.budget || 80_000)
+  const [purposes, setPurposes] = useState<string[]>(draftAtStart?.purposes?.length ? draftAtStart.purposes : ['игры'])
+  const [lockedComponentIds, setLockedComponentIds] = useState<string[]>(draftAtStart?.lockedComponentIds ?? [])
+  const [memoryCapacityGb, setMemoryCapacityGb] = useState<number | null>(draftAtStart?.memoryCapacityGb ?? null)
   const [profiles, setProfiles] = useState<{ id: string; name: string }[]>([])
   const [rejected, setRejected] = useState<Partial<Record<Category, RejectedItem>>>(
     () => (location.state as { rejected?: Partial<Record<Category, RejectedItem>> } | null)?.rejected ?? {},
@@ -50,6 +94,7 @@ export default function Configurator() {
   const [saveName, setSaveName] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
   const [fatal, setFatal] = useState<string | null>(null)
+  const [isRecommending, setIsRecommending] = useState(false)
   const { user } = useAuth()
   const [saving, setSaving] = useState(false)
 
@@ -60,25 +105,74 @@ export default function Configurator() {
   }, [])
 
   useEffect(() => {
-    const existing = sessionStorage.getItem('compick.buildId')
+    if (initStarted.current) return
+    initStarted.current = true
     ;(async () => {
       try {
+        const existing = sessionStorage.getItem('compick.buildId')
+        let current: Build | null = null
         if (existing) {
-          await refresh(existing)
-        } else {
-          const b = await api.createBuild()
-          sessionStorage.setItem('compick.buildId', b.id)
-          setBuild(b)
+          try {
+            current = await api.getBuild(existing)
+          } catch {
+            // После перезапуска backend старый id исчезает: создаём сборку заново.
+          }
         }
+        const needsRestore = current === null
+        if (!current) current = await api.createBuild()
+        sessionStorage.setItem('compick.buildId', current.id)
+        if (needsRestore && draftAtStart?.componentIds.length) {
+          current = await api.setBuildComponents(current.id, draftAtStart.componentIds)
+        }
+        skipInitialRecommendation.current = Boolean(
+          Object.keys(current.items).length || (current.storage_items ?? []).length,
+        )
+        setBuild(current)
       } catch {
-        setFatal('Не удалось связаться с сервером. Запустите backend: uvicorn app.main:app --port 8000')
+        setFatal('Не удалось получить данные сборки. Проверьте соединение и повторите попытку.')
       }
     })()
-  }, [refresh])
+  }, [draftAtStart])
 
   useEffect(() => {
     api.listProfiles().then(setProfiles).catch(() => {})
   }, [])
+
+  useEffect(() => {
+    sessionStorage.setItem('compick.purposes', JSON.stringify(purposes))
+    sessionStorage.setItem('compick.budget', String(budget))
+  }, [purposes, budget])
+
+  const buildId = build?.id
+  useEffect(() => {
+    if (!buildId || purposes.length === 0) return
+    if (skipInitialRecommendation.current) {
+      skipInitialRecommendation.current = false
+      return
+    }
+    const version = ++recommendationVersion.current
+    setIsRecommending(true)
+    const timer = window.setTimeout(() => {
+      api.recommendForBuild(buildId, purposes, budget, lockedComponentIds, memoryCapacityGb)
+        .then((response) => {
+          if (recommendationVersion.current !== version) return
+          setBuild(response.build)
+          setNotice(response.message ?? null)
+        })
+        .catch(() => {
+          if (recommendationVersion.current === version) {
+            setNotice('Не удалось обновить подбор. Текущая сборка сохранена — попробуйте ещё раз.')
+          }
+        })
+        .finally(() => {
+          if (recommendationVersion.current === version) setIsRecommending(false)
+        })
+    }, 400)
+    return () => {
+      window.clearTimeout(timer)
+      if (recommendationVersion.current === version) recommendationVersion.current += 1
+    }
+  }, [buildId, purposes, budget, lockedComponentIds, memoryCapacityGb])
 
   // Панель цен по умолчанию — первая деталь сборки
   useEffect(() => {
@@ -87,28 +181,17 @@ export default function Configurator() {
     if (first) api.componentDetail(first.id).then(setPricePanel).catch(() => {})
   }, [build, pricePanel])
 
-  // Подбор альтернатив к отклонённой детали: пробы на одноразовых копиях сборки
+  // Альтернативы проверяются на backend одним запросом, без временных сборок.
   async function probeAlternatives(current: Build, category: Category, excludeId: string) {
     try {
-      const { items } = await api.listComponents({ category })
-      const candidates = items
-        .filter((c) => c.id !== excludeId)
-        .sort((a, b) => (a.best_price ?? Infinity) - (b.best_price ?? Infinity))
-      const ok: Alternative[] = []
-      for (const c of candidates) {
-        if (ok.length >= 2) break
-        const probe = await api.createBuild()
-        for (const item of Object.values(current.items)) {
-          if (item && item.component.category !== category) {
-            await api.addComponent(probe.id, item.component.id)
-          }
-        }
-        const r = await api.addComponent(probe.id, c.id)
-        if (r.saved) ok.push({ component: c, price: c.best_price })
-      }
+      const { items } = await api.listBuildCandidates(current.id, category)
+      const ok: Alternative[] = items
+        .filter((candidate) => candidate.component.id !== excludeId && candidate.compat === 'ok')
+        .slice(0, 2)
+        .map((candidate) => ({ component: candidate.component, price: candidate.component.best_price }))
       setAlternatives((prev) => ({ ...prev, [category]: ok }))
     } catch {
-      // альтернативы — вспомогательная функция
+      // Альтернативы — вспомогательная функция, основная сборка не меняется.
     }
   }
 
@@ -119,6 +202,10 @@ export default function Configurator() {
       if (r.saved) {
         setRejected((prev) => ({ ...prev, [category]: undefined }))
         setAlternatives((prev) => ({ ...prev, [category]: undefined }))
+        const previousId = build.items[category]?.component.id
+        if (previousId && lockedComponentIds.includes(previousId) && previousId !== componentId) {
+          setLockedComponentIds((ids) => ids.map((id) => id === previousId ? componentId : id))
+        }
         await refresh(build.id)
       } else {
         const { items } = await api.listComponents({ category })
@@ -135,25 +222,28 @@ export default function Configurator() {
 
   async function handleRemove(category: Category) {
     if (!build) return
+    const componentId = build.items[category]?.component.id
+    if (componentId) setLockedComponentIds((ids) => ids.filter((id) => id !== componentId))
     await api.removeComponent(build.id, category)
     await refresh(build.id)
   }
 
   async function handleRemoveStorage(componentId: string) {
     if (!build) return
+    setLockedComponentIds((ids) => ids.filter((id) => id !== componentId))
     await api.removeStorageComponent(build.id, componentId)
     await refresh(build.id)
   }
 
-  function componentIdsForSave(): string[] {
+  const componentIdsForSave = useCallback((): string[] => {
     if (!build) return []
     const ids: string[] = []
     for (const [category, item] of Object.entries(build.items)) {
       if (!item) continue
       if (category === 'memory') {
-        const kitSize = item.component.modules_count ?? 1
+        const kitSize = Math.max(1, item.component.modules_count ?? 1)
         const quantity = item.quantity ?? kitSize
-        const records = 1 + Math.max(0, quantity - kitSize)
+        const records = Math.max(1, Math.round(quantity / kitSize))
         ids.push(...Array.from({ length: records }, () => item.component.id))
       } else if (category === 'storage') {
         ids.push(...Array.from({ length: item.quantity ?? 1 }, () => item.component.id))
@@ -165,7 +255,19 @@ export default function Configurator() {
       ids.push(...Array.from({ length: item.quantity ?? 1 }, () => item.component.id))
     }
     return ids
-  }
+  }, [build])
+
+  useEffect(() => {
+    if (!build) return
+    const draft: BuildDraft = {
+      componentIds: componentIdsForSave(),
+      purposes,
+      budget,
+      lockedComponentIds,
+      memoryCapacityGb,
+    }
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft))
+  }, [build, componentIdsForSave, purposes, budget, lockedComponentIds, memoryCapacityGb])
 
   function openSaveDialog() {
     if (!build) return
@@ -221,21 +323,21 @@ export default function Configurator() {
 
   if (fatal) {
     return (
-      <main className="mx-auto max-w-6xl px-4 py-16">
+      <main className="mx-auto w-full max-w-6xl px-4 py-16">
         <p role="alert" className="rounded-xl bg-[#FDECEA] px-4 py-3 text-sm text-[#B3261E]">{fatal}</p>
         <button
           type="button"
-          onClick={() => navigate('/')}
-          className="mt-4 rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm hover:bg-[#F5F6F8]"
+          onClick={() => window.location.reload()}
+          className="mt-4 min-h-11 rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm hover:bg-[#F5F6F8]"
         >
-          На главную
+          Повторить загрузку
         </button>
       </main>
     )
   }
 
   if (!build) {
-    return <main className="mx-auto max-w-6xl px-4 py-16 text-sm text-[#6B6F7B]">Загружаем сборку…</main>
+    return <main className="mx-auto w-full max-w-6xl px-4 py-16 text-sm text-[#6B6F7B]">Загружаем сборку…</main>
   }
 
   const total = build.total_price ?? 0
@@ -275,46 +377,53 @@ export default function Configurator() {
           </div>
         )}
         {storages.map((s) => (
-          <div
-            key={s.component.id}
-            className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4"
-          >
-            <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
-            <button type="button" onClick={() => showPrices(s.component.id)} className="min-w-0 flex-1 text-left">
-              <span className="block truncate text-sm font-semibold text-[#16181D]">
-                {s.component.name}
+          <div key={s.component.id}>
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
+              <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
+              <ComponentImage src={s.component.image_url} alt={s.component.name} category="storage" className="h-16 w-16" />
+              <button type="button" onClick={() => showPrices(s.component.id)} className="min-w-0 flex-1 basis-44 text-left">
+                <span className="block break-words text-sm font-semibold text-[#16181D]">{s.component.name}</span>
+                <span className="block text-xs leading-5 text-[#6B6F7B]">{specLine(s.component)}</span>
+                {(s.quantity ?? 1) > 1 && <span className="block text-xs font-medium text-[#2E44D6]">Количество: {s.quantity}</span>}
+              </button>
+              <span className="w-full text-left sm:w-28 sm:shrink-0 sm:text-right">
+                <span className="block text-sm font-semibold text-[#16181D]">{formatPrice(s.price)}</span>
+                <span className="block text-xs text-[#6B6F7B]">
+                  {(s.quantity ?? 1) > 1 ? `${s.quantity} × ${formatPrice(s.unit_price)}` : s.component.price_source ? `в ${s.component.price_source.store}` : ''}
+                </span>
               </span>
-              <span className="block text-xs text-[#6B6F7B]">{specLine(s.component)}</span>
-              {(s.quantity ?? 1) > 1 && (
-                <span className="block text-xs font-medium text-[#2E44D6]">Количество: {s.quantity}</span>
-              )}
-            </button>
-            <span className="shrink-0 rounded-full bg-[#E7F6EC] px-2.5 py-1 text-xs font-medium text-[#1E8E4B]">
-              Подходит
-            </span>
-            <span className="w-28 shrink-0 text-right">
-              <span className="block text-sm font-semibold text-[#16181D]">{formatPrice(s.price)}</span>
-              <span className="block text-xs text-[#6B6F7B]">
-                {(s.quantity ?? 1) > 1 ? `${s.quantity} × ${formatPrice(s.unit_price)}` : s.component.price_source ? `в ${s.component.price_source.store}` : ''}
+              <span className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
+                <button
+                  type="button"
+                  onClick={() => attemptAdd('storage', s.component.id)}
+                  aria-label={`Добавить ещё один накопитель: ${s.component.name}`}
+                  title="Добавить такой же накопитель"
+                  className="min-h-11 min-w-11 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
+                >+</button>
+                <button
+                  type="button"
+                  aria-pressed={lockedComponentIds.includes(s.component.id)}
+                  onClick={() => setLockedComponentIds((ids) => ids.includes(s.component.id)
+                    ? ids.filter((id) => id !== s.component.id)
+                    : [...ids, s.component.id])}
+                  className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${lockedComponentIds.includes(s.component.id) ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]' : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'}`}
+                >{lockedComponentIds.includes(s.component.id) ? 'Закреплено' : 'Закрепить'}</button>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveStorage(s.component.id)}
+                  aria-label={`Убрать: ${s.component.name}`}
+                  className="min-h-11 min-w-11 rounded-lg border border-[#E8E9EE] px-2 py-2 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                >✕</button>
               </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => attemptAdd('storage', s.component.id)}
-              aria-label={`Добавить ещё один накопитель: ${s.component.name}`}
-              title="Добавить такой же накопитель"
-              className="shrink-0 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
-            >
-              +
-            </button>
-            <button
-              type="button"
-              onClick={() => handleRemoveStorage(s.component.id)}
-              aria-label={`Убрать: ${s.component.name}`}
-              className="shrink-0 rounded-lg border border-[#E8E9EE] px-2 py-1.5 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
-            >
-              ✕
-            </button>
+            </div>
+            <details className="mx-2 border-x border-b border-[#E8E9EE] bg-[#FAFAFC] px-4 py-2">
+              <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-[#2539B8]">Зачем нужен накопитель · на чём можно сэкономить</summary>
+              <div className="max-w-[75ch] space-y-2 pb-3 text-sm leading-6 text-[#6B6F7B]">
+                <p>{COMPONENT_GUIDES.storage.purpose}</p>
+                <p><span className="font-medium text-[#16181D]">Как сэкономить: </span>{COMPONENT_GUIDES.storage.saving}</p>
+                <p><span className="font-medium text-[#16181D]">Важно: </span>{COMPONENT_GUIDES.storage.caution}</p>
+              </div>
+            </details>
           </div>
         ))}
         {storages.length > 0 && (
@@ -331,7 +440,7 @@ export default function Configurator() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Моя сборка</h1>
@@ -356,26 +465,43 @@ export default function Configurator() {
         </div>
       </div>
 
-      <section className="mt-5 grid gap-5 rounded-xl border border-[#E8E9EE] bg-white p-4 sm:grid-cols-[1fr_1.6fr]">
-        <label className="text-sm font-medium text-[#16181D]">
-          Для чего нужен ПК
-          <select
-            value={purpose}
-            onChange={(e) => {
-              setPurpose(e.target.value)
-              sessionStorage.setItem('compick.purpose', e.target.value)
-            }}
-            className="mt-2 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#2E44D6]"
-          >
-            {profiles.length === 0 && <option value={purpose}>{capitalize(purpose)}</option>}
-            {profiles.map((profile) => (
-              <option key={profile.id} value={profile.name}>{capitalize(profile.name)}</option>
-            ))}
-          </select>
-        </label>
-        <div>
+      <section className="mt-5 grid gap-5 rounded-xl border border-[#E8E9EE] bg-white p-4 lg:grid-cols-[1.2fr_1.6fr]">
+        <fieldset className="min-w-0 text-sm font-medium text-[#16181D]">
+          <legend>Для чего нужен ПК</legend>
+          <p className="mt-1 text-xs font-normal leading-5 text-[#6B6F7B]">
+            Можно выбрать несколько назначений — подбор учтёт приоритеты каждого.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(profiles.length > 0 ? profiles : purposes.map((name) => ({ id: name, name }))).map((profile) => {
+              const selected = purposes.includes(profile.name)
+              return (
+                <button
+                  key={profile.id}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setPurposes((current) => {
+                      if (current.includes(profile.name)) {
+                        return current.length === 1 ? current : current.filter((name) => name !== profile.name)
+                      }
+                      return [...current, profile.name]
+                    })
+                  }}
+                  className={`min-h-11 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#2E44D6] ${
+                    selected
+                      ? 'border-[#2E44D6] bg-[#EEF0FF] font-semibold text-[#2539B8]'
+                      : 'border-[#E8E9EE] bg-white text-[#16181D] hover:bg-[#F5F6F8]'
+                  }`}
+                >
+                  {capitalize(profile.name)}
+                </button>
+              )
+            })}
+          </div>
+        </fieldset>
+        <div className="min-w-0">
           <label htmlFor="build-budget" className="text-sm font-medium text-[#16181D]">Бюджет сборки</label>
-          <div className="mt-2 flex items-center gap-3">
+          <div className="mt-2 flex flex-wrap items-center gap-3">
             <input
               id="build-budget"
               type="range"
@@ -383,30 +509,56 @@ export default function Configurator() {
               max={300_000}
               step={1000}
               value={Math.min(300_000, Math.max(30_000, budget))}
-              onChange={(e) => {
-                setBudget(Number(e.target.value))
-                sessionStorage.setItem('compick.budget', e.target.value)
-              }}
-              className="min-w-0 flex-1 accent-[#2E44D6]"
+              onChange={(e) => setBudget(Number(e.target.value))}
+              className="min-h-11 w-full min-w-0 flex-1 accent-[#2E44D6] sm:w-auto"
             />
-            <input
-              type="number"
-              value={budget}
-              min={30_000}
-              max={300_000}
-              step={1000}
-              onChange={(e) => {
-                setBudget(Number(e.target.value))
-                sessionStorage.setItem('compick.budget', e.target.value)
-              }}
-              aria-label="Бюджет в рублях"
-              className="w-28 rounded-lg border border-[#E8E9EE] px-2.5 py-2 text-right text-sm outline-none focus:border-[#2E44D6]"
-            />
-            <span className="text-sm text-[#6B6F7B]">₽</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                value={budget}
+                min={30_000}
+                max={300_000}
+                step={1000}
+                onChange={(e) => setBudget(Number(e.target.value))}
+                aria-label="Бюджет в рублях"
+                className="min-h-11 w-28 rounded-lg border border-[#E8E9EE] px-2.5 py-2 text-right text-sm outline-none focus:border-[#2E44D6]"
+              />
+              <span className="text-sm text-[#6B6F7B]">₽</span>
+            </div>
           </div>
           <div className="mt-1 flex justify-between text-xs text-[#9AA0AB]"><span>30 000 ₽</span><span>300 000 ₽</span></div>
+          <p role="status" className="mt-2 min-h-5 text-xs text-[#2E44D6]" aria-live="polite">
+            {isRecommending ? 'Подбираем совместимую сборку…' : 'Сборка обновляется при изменении параметров.'}
+          </p>
+          <label htmlFor="memory-capacity" className="mt-2 block text-sm font-medium text-[#16181D]">
+            Желаемый объём ОЗУ
+          </label>
+          <select
+            id="memory-capacity"
+            value={memoryCapacityGb ?? ''}
+            onChange={(event) => setMemoryCapacityGb(event.target.value ? Number(event.target.value) : null)}
+            className="mt-2 min-h-11 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2 text-sm outline-none focus:border-[#2E44D6] sm:w-64"
+          >
+            <option value="">Любой — подобрать под бюджет</option>
+            {[8, 16, 32, 64, 96, 128, 192].map((capacity) => (
+              <option key={capacity} value={capacity}>{capacity} ГБ</option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs leading-5 text-[#6B6F7B]">
+            Подберём количество планок с учётом слотов и лимита материнской платы.
+          </p>
         </div>
       </section>
+
+      <details className="mt-4 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3" open>
+        <summary className="min-h-11 cursor-pointer text-sm font-semibold text-[#16181D]">Почему такая сборка</summary>
+        <p className="max-w-[75ch] pb-2 text-sm leading-6 text-[#6B6F7B]">{budgetExplanation(purposes)}</p>
+        {lockedComponentIds.length > 0 && (
+          <p className="pb-2 text-sm leading-6 text-[#2539B8]">
+            Закреплено деталей: {lockedComponentIds.length}. Автоподбор сохранит их и изменит остальные компоненты.
+          </p>
+        )}
+      </details>
 
       {notice && (
         <p role="status" className="mt-4 rounded-lg bg-[#E7F6EC] px-3 py-2 text-sm text-[#1E8E4B]">
@@ -414,9 +566,9 @@ export default function Configurator() {
         </p>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {/* Левая колонка — строки сборки */}
-        <div className="space-y-3">
+        <div className="min-w-0 space-y-3" aria-busy={isRecommending}>
           {BUILD_CATEGORIES.map((cat) => {
             const item = build.items[cat]
             const bad = rejected[cat]
@@ -429,15 +581,21 @@ export default function Configurator() {
                   <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category={cat} />{CATEGORY_LABEL[cat]}</span>
                   {item ? (
                     <>
+                      <ComponentImage
+                        src={item.component.image_url}
+                        alt={item.component.name}
+                        category={cat}
+                        className="h-16 w-16 sm:h-20 sm:w-20"
+                      />
                       <button
                         type="button"
                         onClick={() => showPrices(item.component.id)}
-                        className="min-w-0 flex-1 text-left"
+                        className="min-w-0 flex-1 basis-48 text-left"
                       >
-                        <span className="block truncate text-sm font-semibold text-[#16181D]">
+                        <span className="block break-words text-sm font-semibold text-[#16181D]">
                           {item.component.name}
                         </span>
-                        <span className="block text-xs text-[#6B6F7B]">{specLine(item.component)}</span>
+                        <span className="block text-xs leading-5 text-[#6B6F7B]">{specLine(item.component)}</span>
                         {cat === 'memory' && (
                           <span className="block text-xs font-medium text-[#2E44D6]">
                             Выбрано планок: {item.quantity ?? item.component.modules_count ?? 1}
@@ -453,7 +611,7 @@ export default function Configurator() {
                           Подходит
                         </span>
                       )}
-                      <span className="w-28 shrink-0 text-right">
+                      <span className="w-full text-left sm:w-28 sm:shrink-0 sm:text-right">
                         {item.price != null ? (
                           <>
                             <span className="block text-sm font-semibold text-[#16181D]">
@@ -474,22 +632,36 @@ export default function Configurator() {
                           </>
                         )}
                       </span>
-                      <span className="flex shrink-0 gap-1">
+                      <span className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
                         {cat === 'memory' && (
                           <button
                             type="button"
                             onClick={() => attemptAdd('memory', item.component.id)}
-                            aria-label="Добавить ещё одну такую же планку памяти"
-                            title="Добавить одну планку"
-                            className="rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
+                            aria-label={`Добавить ещё ${item.component.modules_count === 2 ? 'комплект из двух планок' : 'одну планку'} памяти`}
+                            title={item.component.modules_count === 2 ? 'Добавить такой же комплект 2 шт.' : 'Добавить одну планку'}
+                            className="min-h-11 min-w-11 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
                           >
                             +
                           </button>
                         )}
                         <button
                           type="button"
+                          aria-pressed={lockedComponentIds.includes(item.component.id)}
+                          onClick={() => setLockedComponentIds((ids) => ids.includes(item.component.id)
+                            ? ids.filter((id) => id !== item.component.id)
+                            : [...ids, item.component.id])}
+                          className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${
+                            lockedComponentIds.includes(item.component.id)
+                              ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]'
+                              : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
+                          }`}
+                        >
+                          {lockedComponentIds.includes(item.component.id) ? 'Закреплено' : 'Закрепить'}
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => navigate(`/configurator/replace/${cat}`)}
-                          className="rounded-lg border border-[#E8E9EE] px-3 py-1.5 text-xs font-medium text-[#16181D] hover:bg-[#F5F6F8]"
+                          className="min-h-11 rounded-lg border border-[#E8E9EE] px-3 py-2 text-xs font-medium text-[#16181D] hover:bg-[#F5F6F8]"
                         >
                           Заменить
                         </button>
@@ -497,7 +669,7 @@ export default function Configurator() {
                           type="button"
                           onClick={() => handleRemove(cat)}
                           aria-label={`Убрать: ${CATEGORY_LABEL[cat]}`}
-                          className="rounded-lg border border-[#E8E9EE] px-2 py-1.5 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                          className="min-h-11 min-w-11 rounded-lg border border-[#E8E9EE] px-2 py-2 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
                         >
                           ✕
                         </button>
@@ -512,17 +684,27 @@ export default function Configurator() {
                       <span className="shrink-0 rounded-full bg-[#F5F6F8] px-2.5 py-1 text-xs font-medium text-[#6B6F7B]">
                         Не выбрано
                       </span>
-                      <span className="w-24 shrink-0 text-center text-sm text-[#9AA0AB]">—</span>
                       <button
                         type="button"
                         onClick={() => navigate(`/configurator/replace/${cat}`)}
-                        className="shrink-0 rounded-lg bg-[#2E44D6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
+                        className="min-h-11 shrink-0 rounded-lg bg-[#2E44D6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
                       >
                         Выбрать
                       </button>
                     </>
                   )}
                 </div>
+
+                <details className="mx-2 border-x border-b border-[#E8E9EE] bg-[#FAFAFC] px-4 py-2">
+                  <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-[#2539B8]">
+                    Зачем нужна деталь · на чём можно сэкономить
+                  </summary>
+                  <div className="max-w-[75ch] space-y-2 pb-3 text-sm leading-6 text-[#6B6F7B]">
+                    <p>{COMPONENT_GUIDES[cat].purpose}</p>
+                    <p><span className="font-medium text-[#16181D]">Как сэкономить: </span>{COMPONENT_GUIDES[cat].saving}</p>
+                    <p><span className="font-medium text-[#16181D]">Важно: </span>{COMPONENT_GUIDES[cat].caution}</p>
+                  </div>
+                </details>
 
                 {/* Предупреждения по сохранённой детали (BIOS, частота ОЗУ, запас БП) */}
                 {item && hasNotice && (
@@ -543,6 +725,34 @@ export default function Configurator() {
                           </span>{' '}
                           {WARNING_HINT[rowWarnings[0].code].text}
                         </p>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => alternatives[cat]
+                        ? setAlternatives((prev) => ({ ...prev, [cat]: undefined }))
+                        : probeAlternatives(build, cat, item.component.id)}
+                      className="mt-3 min-h-11 rounded-lg border border-[#B26A00] px-3 py-2 text-xs font-semibold text-[#8A5200] hover:bg-white"
+                    >
+                      {alternatives[cat] ? 'Скрыть варианты замены' : 'Подобрать совместимую замену'}
+                    </button>
+                    {(alternatives[cat] ?? []).length > 0 && (
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        {alternatives[cat]!.map((alt) => (
+                          <div key={alt.component.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-[#E8E9EE] bg-white p-3">
+                            <ComponentImage src={alt.component.image_url} alt={alt.component.name} category={cat} className="h-14 w-14" />
+                            <div className="min-w-0 flex-1">
+                              <span className="block break-words text-sm font-medium text-[#16181D]">{alt.component.name}</span>
+                              <span className="block text-xs leading-5 text-[#6B6F7B]">{specLine(alt.component)}</span>
+                              <span className="block text-xs font-medium text-[#16181D]">{formatPrice(alt.price)}</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => attemptAdd(cat, alt.component.id)}
+                              className="min-h-11 rounded-lg bg-[#2E44D6] px-3 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
+                            >Выбрать</button>
+                          </div>
+                        ))}
                       </div>
                     )}
                   </div>
@@ -629,7 +839,7 @@ export default function Configurator() {
         {/* Правая колонка */}
         <aside className="space-y-4">
           <div className="rounded-xl border border-[#E8E9EE] bg-white p-5">
-            <p className="text-xs text-[#6B6F7B]">Итого по лучшим ценам</p>
+            <p className="text-xs text-[#6B6F7B]">Итого по выбранным предложениям</p>
             <p className="mt-1 text-3xl font-bold text-[#16181D]">{formatPrice(total)}</p>
             {noPriceCats.length > 0 && (
               <p className="mt-1 text-xs text-[#9AA0AB]">
@@ -745,13 +955,20 @@ export default function Configurator() {
                         {formatPrice(pricePanel.category === 'memory' ? o.price / (pricePanel.modules_count ?? 1) : o.price)}
                         {pricePanel.category === 'memory' && (
                           <span className="block text-xs font-normal text-[#6B6F7B]">
-                            за планку · комплект {formatPrice(o.price)}
+                            {(pricePanel.modules_count ?? 1) === 1
+                              ? 'за одну планку'
+                              : `за планку · магазинный комплект ${pricePanel.modules_count} шт. — ${formatPrice(o.price)}`}
                           </span>
                         )}
-                        {i === 0 && !o.is_stale && (
-                          <span className="ml-1 text-xs font-medium text-[#1E8E4B]">· лучшая цена</span>
+                        {i === 0 && !o.is_stale && !o.is_demo && (
+                          <span className="ml-1 text-xs font-medium text-[#1E8E4B]">· лучшая подтверждённая цена</span>
                         )}
-                        {o.is_stale && (
+                        {o.is_demo && (
+                          <span className="ml-1 rounded-full bg-[#FFF6E5] px-1.5 py-0.5 text-xs font-medium text-[#B26A00]">
+                            демо-цена
+                          </span>
+                        )}
+                        {!o.is_demo && o.is_stale && (
                           <span className="ml-1 rounded-full bg-[#FFF6E5] px-1.5 py-0.5 text-xs font-medium text-[#B26A00]">
                             не актуально
                           </span>

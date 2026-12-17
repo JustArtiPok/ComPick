@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Layers, Menu, Search, UserRound, X } from 'lucide-react'
+import { Menu, Search, UserRound, X } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { useAuth } from '@/lib/auth'
 
@@ -29,9 +29,7 @@ export default function SiteHeader() {
           className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6246d8]"
           onClick={() => setOpen(false)}
         >
-          <span className="flex size-8 items-center justify-center rounded-[9px] bg-[#6246d8] text-[#fff]" aria-hidden>
-            <Layers size={19} strokeWidth={2} />
-          </span>
+          <img src="/compick-mark.webp" alt="" width="40" height="40" className="size-10 object-contain" />
           <span className="text-xl font-bold tracking-[-0.035em] text-[#17192a]">ComPick</span>
         </NavLink>
 

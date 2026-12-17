@@ -256,7 +256,8 @@ def build_catalog() -> list[Component]:
     ]
 
     catalog = cpus + mbs + rams + gpus + psus + cases + storages
-    return catalog
+    from .catalog_enrichment import enrich_catalog
+    return enrich_catalog(catalog)
 
 
 PROFILES = [

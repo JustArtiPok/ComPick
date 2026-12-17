@@ -3,6 +3,7 @@ import type {
   AddComponentResponse,
   Build,
   Category,
+  CompatibilityResult,
   Component,
   Recommendation,
   SavedBuild,
@@ -10,12 +11,9 @@ import type {
   User,
 } from '@/types/api'
 
-// Читаем базовый URL бэкенда из переменных окружения Vercel.
-// Если переменной нет (например, при локальной разработке), используем пустую строку,
-// чтобы запросы шли через прокси Vite.
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
-
+const API_BASE = import.meta.env.VITE_API_BASE_URL || ''
 const TOKEN_KEY = 'compick.token'
+const REQUEST_TIMEOUT_MS = 20_000
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY)
@@ -26,30 +24,50 @@ export function setToken(token: string | null) {
   else localStorage.removeItem(TOKEN_KEY)
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  // Склеиваем базовый URL (если он есть) и путь к эндпоинту
+async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
   const token = getToken()
-  const res = await fetch(`${API_BASE}${url}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    ...init,
-  })
-  if (!res.ok) {
-    const text = await res.text()
-    throw new Error(`${res.status}: ${text}`)
+  const controller = new AbortController()
+  const externalSignal = init.signal
+  const abort = () => controller.abort(externalSignal?.reason)
+  if (externalSignal?.aborted) abort()
+  else externalSignal?.addEventListener('abort', abort, { once: true })
+  const timeout = window.setTimeout(() => controller.abort('timeout'), REQUEST_TIMEOUT_MS)
+  const headers = init.headers
+  const rest: RequestInit = { ...init }
+  delete rest.headers
+  delete rest.signal
+
+  try {
+    const res = await fetch(`${API_BASE}${url}`, {
+      ...rest,
+      headers: {
+        'Content-Type': 'application/json',
+        ...headers,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      signal: controller.signal,
+    })
+    if (!res.ok) {
+      const text = await res.text()
+      throw new Error(`${res.status}: ${text}`)
+    }
+    return res.json() as Promise<T>
+  } finally {
+    window.clearTimeout(timeout)
+    externalSignal?.removeEventListener('abort', abort)
   }
-  return res.json() as Promise<T>
 }
 
 export const api = {
-  listComponents(params: { category?: Category; q?: string } = {}) {
+  listComponents(params: { category?: Category; q?: string } = {}, signal?: AbortSignal) {
     const sp = new URLSearchParams()
     if (params.category) sp.set('category', params.category)
     if (params.q) sp.set('q', params.q)
     const qs = sp.toString()
-    return request<{ count: number; items: Component[] }>(`/api/components${qs ? `?${qs}` : ''}`)
+    return request<{ count: number; items: Component[] }>(
+      `/api/components${qs ? `?${qs}` : ''}`,
+      { signal },
+    )
   },
 
   componentDetail(id: string) {
@@ -66,6 +84,19 @@ export const api = {
 
   getBuild(id: string) {
     return request<Build>(`/api/builds/${id}`)
+  },
+
+  setBuildComponents(buildId: string, componentIds: string[]) {
+    return request<Build>(`/api/builds/${buildId}/components/bulk`, {
+      method: 'POST',
+      body: JSON.stringify({ component_ids: componentIds }),
+    })
+  },
+
+  listBuildCandidates(buildId: string, category: Category) {
+    return request<{
+      items: { component: Component; compat: 'ok' | 'unknown' | 'bad'; compatibility: CompatibilityResult }[]
+    }>(`/api/builds/${buildId}/candidates/${category}`)
   },
 
   addComponent(buildId: string, componentId: string) {
@@ -90,15 +121,37 @@ export const api = {
     })
   },
 
-  recommendByPurpose(purpose: string, budget?: number, priorities?: Category[]) {
-    return request<{ purpose: string; message?: string; items: Recommendation[] }>(
+  recommendByPurpose(purpose: string | string[], budget?: number, priorities?: Category[]) {
+    const purposes = Array.isArray(purpose) ? purpose : [purpose]
+    return request<{ purpose: string; purposes: string[]; message?: string; items: Recommendation[] }>(
       '/api/recommendations/purpose',
       {
         method: 'POST',
         body: JSON.stringify({
-          purpose,
+          purposes,
           ...(budget ? { budget_rub: budget } : {}),
           ...(priorities && priorities.length > 0 ? { priorities } : {}),
+        }),
+      },
+    )
+  },
+
+  recommendForBuild(
+    buildId: string,
+    purposes: string[],
+    budget: number,
+    lockedComponentIds: string[] = [],
+    memoryCapacityGb: number | null = null,
+  ) {
+    return request<{ build: Build; purposes: string[]; message?: string; items: Recommendation[] }>(
+      `/api/builds/${buildId}/recommendation`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          purposes,
+          budget_rub: budget,
+          locked_component_ids: lockedComponentIds,
+          memory_capacity_gb: memoryCapacityGb,
         }),
       },
     )

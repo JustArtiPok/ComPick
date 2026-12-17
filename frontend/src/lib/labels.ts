@@ -35,7 +35,7 @@ export function specLine(c: Component): string {
         .filter(Boolean)
         .join(' · ')
     case 'motherboard':
-      return [c.socket, c.memory_type, 'mATX/ATX'].filter(Boolean).join(' · ')
+      return [c.socket, c.memory_type].filter(Boolean).join(' · ')
     case 'memory':
       return [
         c.modules_count && c.capacity_gb && `${c.modules_count} × ${c.capacity_gb} ГБ`,

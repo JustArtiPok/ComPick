@@ -80,6 +80,7 @@ def component_to_dict(c: Component, with_offers: bool = False):
     d = {
         "id": c.id, "name": c.name, "brand": c.brand,
         "category": c.category.value,
+        "image_url": c.image_url,
         "best_price": float(best.price) if best else None,
         "price_source": ({"store": best.store.name, "updated_at": best.updated_at.isoformat(),
                           "is_demo": best.is_demo, "availability": best.availability.value,
@@ -249,25 +250,124 @@ def recommend_by_budget(body: BudgetRequest):
 
 
 class PurposeRequest(BaseModel):
-    purpose: str
+    purpose: str | None = None  # старый контракт: одно назначение
+    purposes: list[str] | None = None  # новый контракт: несколько назначений
     budget_rub: int | None = None
     priorities: list[ComponentCategory] | None = None
+    locked_component_ids: list[str] = []
+    memory_capacity_gb: int | None = None
+
+
+def profiles_for_request(body: PurposeRequest) -> list[UsageProfile]:
+    names = body.purposes or ([body.purpose] if body.purpose else [])
+    if not names:
+        raise HTTPException(400, "выберите хотя бы одно назначение")
+    result = []
+    for name in dict.fromkeys(names):
+        profile = next((p for p in PROFILES if p.name == name), None) or profiles.get(name)
+        if profile is None:
+            raise HTTPException(404, f"назначение не найдено: {name}")
+        result.append(profile)
+    return result
+
+
+def recommendation_response(found, selected: list[UsageProfile], constrained: bool = False):
+    if not found:
+        message = ("с закреплёнными деталями или выбранным объёмом памяти в бюджет не уложиться — "
+                   "увеличьте бюджет или снимите часть ограничений" if constrained else
+                   "подходящей сборки под выбранные параметры не найдено — попробуйте увеличить бюджет")
+        return {"message": message, "purposes": [p.name for p in selected], "items": []}
+    return {"purpose": ", ".join(p.name for p in selected),
+            "purposes": [p.name for p in selected],
+            "items": [{"build": build_to_dict(rb.build), "total_price": float(rb.total_price),
+                       "score": rb.score} for rb in found]}
+
+
+def constrained_recommendation(body: PurposeRequest, selected: list[UsageProfile], limit: int = 3):
+    required = [find_component(cid) for cid in body.locked_component_ids]
+    if body.memory_capacity_gb is not None and body.memory_capacity_gb <= 0:
+        raise HTTPException(400, "объём памяти должен быть больше нуля")
+    budget = Decimal(body.budget_rub) if body.budget_rub else None
+    return recommender.recommendByPurpose(
+        selected,
+        budget=budget,
+        priorities=body.priorities,
+        limit=limit,
+        required_components=required,
+        memory_capacity_gb=body.memory_capacity_gb,
+    )
 
 
 @app.post("/api/recommendations/purpose")
 def recommend_by_purpose(body: PurposeRequest):
-    profile: UsageProfile | None = next((p for p in PROFILES if p.name == body.purpose), None)
-    if profile is None:
-        profile = profiles.get(body.purpose)
-    if profile is None:
-        raise HTTPException(404, f"назначение не найдено: {body.purpose}")
-    budget = Decimal(body.budget_rub) if body.budget_rub else None
-    found = recommender.recommendByPurpose(profile, budget=budget, priorities=body.priorities)
+    selected = profiles_for_request(body)
+    found = constrained_recommendation(body, selected)
+    return recommendation_response(
+        found, selected, bool(body.locked_component_ids or body.memory_capacity_gb),
+    )
+
+
+@app.post("/api/builds/{bid}/recommendation")
+def recommend_for_build(bid: str, body: PurposeRequest):
+    """Один запрос: подобрать и применить сборку без серии запросов из браузера."""
+    if bid not in builds:
+        raise HTTPException(404, "сборка не найдена")
+    selected = profiles_for_request(body)
+    found = constrained_recommendation(body, selected, limit=1)
     if not found:
-        return {"message": "подходящей сборки под это назначение не найдено", "items": []}
-    return {"purpose": profile.name, "priority_category": profile.priority_category.value,
-            "items": [{"build": build_to_dict(rb.build), "total_price": float(rb.total_price),
-                       "score": rb.score} for rb in found]}
+        return {**recommendation_response(
+            found, selected, bool(body.locked_component_ids or body.memory_capacity_gb),
+        ), "build": build_to_dict(builds[bid], with_check=True)}
+    from .domain import BuildItem
+    source = found[0].build
+    target = builds[bid]
+    target.items = {cat: BuildItem(component=item.component, offer=item.offer, quantity=item.quantity)
+                    for cat, item in source.items.items()}
+    target.storage_items = [BuildItem(component=item.component, offer=item.offer, quantity=item.quantity)
+                            for item in source.storage_items]
+    target.name = f"Сборка: {', '.join(p.name for p in selected)}"
+    return {**recommendation_response(found, selected), "build": build_to_dict(target, with_check=True)}
+
+
+class ComponentsBulkRequest(BaseModel):
+    component_ids: list[str]
+
+
+@app.post("/api/builds/{bid}/components/bulk")
+def set_build_components(bid: str, body: ComponentsBulkRequest):
+    """Восстановление черновика или открытие готовой сборки одним запросом."""
+    if bid not in builds:
+        raise HTTPException(404, "сборка не найдена")
+    components = [find_component(cid) for cid in body.component_ids]
+    target = builds[bid]
+    target.items.clear()
+    target.storage_items.clear()
+    for component in components:
+        target.setComponent(component, component.getBestOffer(now()))
+    return build_to_dict(target, with_check=True)
+
+
+@app.get("/api/builds/{bid}/candidates/{category}")
+def list_build_candidates(bid: str, category: ComponentCategory):
+    """Проверка всех вариантов замены на сервере за один HTTP-запрос."""
+    if bid not in builds:
+        raise HTTPException(404, "сборка не найдена")
+    build = builds[bid]
+    current = build.getComponent(category)
+    result = []
+    for component in catalog:
+        if component.category != category:
+            continue
+        check = (compat.checkCompatibility(build)
+                 if current is not None and current.id == component.id
+                 else compat.checkCompatibility(build, new_component=component))
+        status = ("bad" if check.status == CompatibilityStatus.INCOMPATIBLE
+                  else "unknown" if check.status == CompatibilityStatus.UNKNOWN else "ok")
+        result.append({"component": component_to_dict(component), "compat": status,
+                       "compatibility": result_to_dict(check)})
+    result.sort(key=lambda row: (row["component"]["best_price"] is None,
+                                 row["component"]["best_price"] or 0))
+    return {"items": result}
 
 
 @app.get("/api/profiles")

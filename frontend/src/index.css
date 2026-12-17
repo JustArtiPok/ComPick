@@ -4,9 +4,39 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    min-width: 320px;
+    background: #fbfaff;
+  }
+
   body {
+    margin: 0;
+    max-width: 100%;
+    overflow-x: hidden;
     font-family: 'Golos Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
     -webkit-font-smoothing: antialiased;
+  }
+
+  #root {
+    min-height: 100dvh;
+    max-width: 100%;
+  }
+
+  main, section, aside {
+    min-width: 0;
+  }
+
+  img {
+    max-width: 100%;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   :root {

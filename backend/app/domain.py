@@ -85,6 +85,7 @@ class Component:
     base_power_draw: int = 0
     offers: list[PriceOffer] = field(default_factory=list, repr=False)
     is_preset: bool = False
+    image_url: str | None = None
 
     def getOffers(self) -> list[PriceOffer]:
         return list(self.offers)
@@ -260,15 +261,15 @@ class Build:
     usage_profile_id: str | None = None
 
     def setComponent(self, component: Component, offer: PriceOffer | None = None) -> None:
-        """Заменить деталь; повторный выбор памяти добавляет одну планку,
-        повторный выбор накопителя — ещё одно такое же устройство."""
+        """Заменить деталь; повторный выбор памяти добавляет её магазинный
+        комплект (одну планку или KIT), накопителя — ещё одно устройство."""
         if component.category == ComponentCategory.STORAGE:
             self.addStorage(component, offer)
             return
         if component.category == ComponentCategory.MEMORY:
             current = self.items.get(ComponentCategory.MEMORY)
             if current is not None and current.component.id == component.id:
-                current.quantity = current.getQuantity() + 1
+                current.quantity = current.getQuantity() + component.modules_count
                 current.offer = offer or current.offer
                 return
             self.items[component.category] = BuildItem(

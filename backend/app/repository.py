@@ -41,6 +41,7 @@ def _component_from_row(row, category: ComponentCategory) -> Component:
         "brand": row["manufacturer"],
         "category": category,
         "base_power_draw": spec.get("base_power_draw", 0),
+        "image_url": spec.get("image_url"),
     }
     if category == ComponentCategory.PROCESSOR:
         return Processor(**common, socket=row["socket"] or "",
@@ -111,6 +112,7 @@ def load_catalog() -> list[Component]:
             )
             by_db_id[r["component_id"]].offers.append(offer)
             stores[r["store_id"]]._offers.append(offer)
-        return components
+        from .catalog_enrichment import enrich_catalog
+        return enrich_catalog(components)
     finally:
         conn.close()

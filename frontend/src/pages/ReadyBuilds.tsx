@@ -30,15 +30,20 @@ export default function ReadyBuilds() {
       try {
         const list = await api.listProfiles()
         setProfiles(list)
-        // По одной сборке на назначение — через живой подбор backend
+        // Подборы независимы, поэтому выполняются параллельно; backend кэширует варианты.
+        const responses = await Promise.all(
+          list.map(async (profile) => ({
+            profile,
+            response: await api.recommendByPurpose(profile.name, BUDGETS[profile.name] ?? 80_000),
+          })),
+        )
         const out: Card[] = []
-        for (const p of list) {
-          const r = await api.recommendByPurpose(p.name, BUDGETS[p.name] ?? 80_000)
-          if (r.items.length > 0) out.push({ profile: p, rec: r.items[0] })
+        for (const { profile, response } of responses) {
+          if (response.items.length > 0) out.push({ profile, rec: response.items[0] })
         }
         setCards(out)
       } catch {
-        setError('Сервер недоступен. Запустите backend: uvicorn app.main:app --port 8000')
+        setError('Не удалось загрузить готовые сборки. Проверьте соединение и повторите попытку.')
       } finally {
         setLoading(false)
       }
@@ -47,12 +52,18 @@ export default function ReadyBuilds() {
 
   async function openInConfigurator(card: Card) {
     const build = await api.createBuild()
-    for (const item of Object.values(card.rec.build.items)) {
-      if (item) await api.addComponent(build.id, item.component.id)
-    }
-    sessionStorage.setItem('compick.buildId', build.id)
+    const componentIds = Object.values(card.rec.build.items)
+      .filter((item) => Boolean(item))
+      .map((item) => item!.component.id)
+    const restored = await api.setBuildComponents(build.id, componentIds)
+    sessionStorage.setItem('compick.buildId', restored.id)
     sessionStorage.setItem('compick.budget', String(BUDGETS[card.profile.name] ?? 80_000))
-    sessionStorage.setItem('compick.purpose', card.profile.name)
+    sessionStorage.setItem('compick.purposes', JSON.stringify([card.profile.name]))
+    localStorage.setItem('compick.draft', JSON.stringify({
+      componentIds,
+      purposes: [card.profile.name],
+      budget: BUDGETS[card.profile.name] ?? 80_000,
+    }))
     navigate('/configurator')
   }
 

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '@/lib/api'
-import { CATEGORY_LABEL, formatPrice } from '@/lib/labels'
+import { CATEGORY_LABEL, formatPrice, specLine } from '@/lib/labels'
+import ComponentImage from '@/components/ComponentImage'
+import { Skeleton } from '@/components/ui/skeleton'
 import type { Build, Category, Component } from '@/types/api'
 
-type Compat = 'ok' | 'unknown' | 'bad' | 'pending'
+type Compat = 'ok' | 'unknown' | 'bad'
 
 interface Candidate {
   component: Component
@@ -19,12 +21,34 @@ function requirement(build: Build, category: Category): string | null {
   if (category === 'motherboard' && cpu) return `Нужен сокет ${cpu.socket}`
   if (category === 'power_supply') {
     const load = Object.values(build.items).reduce(
-      (s, i) => s + (i?.component.power_draw_wt ?? 0),
+      (sum, item) => sum + (item?.component.power_draw_wt ?? 0),
       0,
     )
     return load > 0 ? `Нагрузка сборки ~${load} Вт — с запасом 20–30 %` : null
   }
   return null
+}
+
+function compatLabel(compat: Compat) {
+  if (compat === 'ok') return 'Подходит'
+  if (compat === 'unknown') return 'Не подтверждается'
+  return 'Не подходит'
+}
+
+function CandidatesSkeleton() {
+  return (
+    <div className="mt-4 divide-y divide-[#F0F1F4]" aria-label="Проверяем совместимость деталей">
+      {Array.from({ length: 5 }, (_, index) => (
+        <div key={index} className="grid gap-3 py-4 lg:grid-cols-[1.3fr_0.9fr_0.9fr_0.6fr_auto] lg:items-center">
+          <Skeleton className="h-5 w-4/5" />
+          <Skeleton className="h-5 w-28" />
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="h-5 w-20" />
+          <Skeleton className="h-11 w-32" />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export default function ReplaceComponent() {
@@ -33,8 +57,11 @@ export default function ReplaceComponent() {
   const [build, setBuild] = useState<Build | null>(null)
   const [candidates, setCandidates] = useState<Candidate[]>([])
   const [onlyFitting, setOnlyFitting] = useState(true)
+  const [compareIds, setCompareIds] = useState<string[]>([])
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [retryKey, setRetryKey] = useState(0)
 
   useEffect(() => {
     const buildId = sessionStorage.getItem('compick.buildId')
@@ -42,89 +69,64 @@ export default function ReplaceComponent() {
       navigate('/configurator')
       return
     }
+    setBuild(null)
+    setCandidates([])
+    setCompareIds([])
+    setError(null)
+    setLoading(true)
     ;(async () => {
       try {
-        const b = await api.getBuild(buildId)
-        setBuild(b)
-        const { items } = await api.listComponents({ category })
-        const currentId = b.items[category]?.component.id
-        // Пробная установка каждого кандидата на одноразовой копии сборки
-        const probe = await api.createBuild()
-        for (const item of Object.values(b.items)) {
-          if (item && item.component.category !== category) {
-            await api.addComponent(probe.id, item.component.id)
-          }
-        }
-        const results: Candidate[] = []
-        for (const c of items) {
-          if (c.id === currentId) {
-            results.push({ component: c, compat: 'ok' })
-            continue
-          }
-          const r = await api.addComponent(probe.id, c.id)
-          const compat: Compat = !r.saved
-            ? 'bad'
-            : r.compatibility.status === 'unknown'
-              ? 'unknown'
-              : 'ok'
-          results.push({ component: c, compat })
-          await api.removeComponent(probe.id, category).catch(() => {})
-        }
-        results.sort((a, b) => (a.component.best_price ?? Infinity) - (b.component.best_price ?? Infinity))
-        setCandidates(results)
+        const currentBuild = await api.getBuild(buildId)
+        setBuild(currentBuild)
+        const response = await api.listBuildCandidates(buildId, category)
+        setCandidates(response.items)
       } catch {
-        setError('Сервер недоступен или сборка не найдена.')
+        setError('Не удалось получить варианты. Проверьте соединение и повторите запрос.')
+      } finally {
+        setLoading(false)
       }
     })()
-  }, [category, navigate])
+  }, [category, navigate, retryKey])
 
   const currentItem = build?.items[category as Category]
-  // Накопители добавляются к сборке (несколько штук), а не заменяются
   const isMultiStorage = category === 'storage'
   const visible = useMemo(
-    () => (onlyFitting ? candidates.filter((c) => c.compat !== 'bad') : candidates),
+    () => (onlyFitting ? candidates.filter((candidate) => candidate.compat !== 'bad') : candidates),
     [candidates, onlyFitting],
   )
+  const compared = compareIds
+    .map((id) => candidates.find((candidate) => candidate.component.id === id))
+    .filter((candidate): candidate is Candidate => Boolean(candidate))
 
-  async function choose(c: Candidate) {
-    if (!build || !category || c.compat === 'bad') return
+  async function choose(candidate: Candidate) {
+    if (!build || !category || candidate.compat === 'bad') return
     setBusy(true)
     try {
-      const r = await api.addComponent(build.id, c.component.id)
-      if (r.saved) {
+      const response = await api.addComponent(build.id, candidate.component.id)
+      if (response.saved) {
         navigate('/configurator')
       } else {
         navigate('/configurator', {
-          state: { rejected: { [category]: { component: c.component, warnings: r.compatibility.warnings } } },
+          state: { rejected: { [category]: { component: candidate.component, warnings: response.compatibility.warnings } } },
         })
       }
     } catch {
-      setError('Сервер недоступен — деталь не заменена.')
+      setError('Сервер недоступен — деталь не заменена. Текущая сборка сохранена.')
       setBusy(false)
     }
   }
 
-  if (error) {
-    return (
-      <main className="mx-auto max-w-6xl px-4 py-8">
-        <p role="alert" className="rounded-lg bg-[#FDECEA] px-3 py-2 text-sm text-[#B3261E]">{error}</p>
-        <Link to="/configurator" className="mt-4 inline-block text-sm text-[#2E44D6] hover:underline">
-          ← Назад к сборке
-        </Link>
-      </main>
-    )
+  function toggleCompare(componentId: string) {
+    setCompareIds((current) => {
+      if (current.includes(componentId)) return current.filter((id) => id !== componentId)
+      return current.length < 2 ? [...current, componentId] : [current[1], componentId]
+    })
   }
 
-  if (!build || !category) {
-    return <main className="mx-auto max-w-6xl px-4 py-8 text-sm text-[#6B6F7B]">Загружаем…</main>
-  }
-
-  const req = requirement(build, category)
-  const cpuName = build.items.processor?.component.name
-  const mbName = build.items.motherboard?.component.name
+  if (!category) return null
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <nav className="text-sm text-[#6B6F7B]" aria-label="Хлебные крошки">
         <Link to="/configurator" className="hover:text-[#16181D]">Моя сборка</Link>
         {' / Замена детали'}
@@ -132,36 +134,45 @@ export default function ReplaceComponent() {
       <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#16181D]">
         {CATEGORY_LABEL[category]}
       </h1>
-      <p className="mt-2 text-sm text-[#6B6F7B]">
-        Детали из каталога с предложением магазина. Совместимость проверена с вашей сборкой
+      <p className="mt-2 text-sm leading-6 text-[#6B6F7B]">
+        Совместимость проверена с вашей сборкой. Можно сравнить две детали перед заменой.
       </p>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[280px_1fr]">
-        <aside className="h-fit rounded-2xl border border-[#E8E9EE] bg-white p-5">
+      <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <aside className="h-fit min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-5">
           <h2 className="text-sm font-semibold text-[#16181D]">Ваша сборка</h2>
-          <ul className="mt-3 space-y-1.5 text-sm text-[#6B6F7B]">
-            {cpuName && <li>Процессор: {cpuName}</li>}
-            {mbName && <li>Плата: {mbName}</li>}
-            {(build?.storage_items ?? []).length > 0 && (
-              <li>
-                Накопители ({build!.storage_items!.reduce((sum, s) => sum + (s.quantity ?? 1), 0)}):{' '}
-                {build!.storage_items!.map((s) => `${s.component.name}${(s.quantity ?? 1) > 1 ? ` × ${s.quantity}` : ''}`).join(' + ')}
-              </li>
-            )}
-            {req && <li className="font-medium text-[#B3261E]">{req}</li>}
-          </ul>
-          <p className="mt-4 border-t border-[#F0F1F4] pt-3 text-base font-bold text-[#16181D]">
-            Итого {formatPrice(build.total_price)}
-          </p>
+          {build ? (
+            <>
+              <ul className="mt-3 space-y-1.5 break-words text-sm leading-6 text-[#6B6F7B]">
+                {build.items.processor && <li>Процессор: {build.items.processor.component.name}</li>}
+                {build.items.motherboard && <li>Плата: {build.items.motherboard.component.name}</li>}
+                {(build.storage_items ?? []).length > 0 && (
+                  <li>
+                    Накопители: {build.storage_items!.map((item) =>
+                      `${item.component.name}${(item.quantity ?? 1) > 1 ? ` × ${item.quantity}` : ''}`,
+                    ).join(' + ')}
+                  </li>
+                )}
+                {requirement(build, category) && (
+                  <li className="font-medium text-[#B3261E]">{requirement(build, category)}</li>
+                )}
+              </ul>
+              <p className="mt-4 border-t border-[#F0F1F4] pt-3 text-base font-bold text-[#16181D]">
+                Итого {formatPrice(build.total_price)}
+              </p>
+            </>
+          ) : (
+            <Skeleton className="mt-3 h-24 w-full" />
+          )}
         </aside>
 
-        <div className="rounded-2xl border border-[#E8E9EE] bg-white p-5">
-          <div className="flex gap-2">
+        <section className="min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-4 sm:p-5" aria-busy={loading}>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setOnlyFitting(true)}
               aria-pressed={onlyFitting}
-              className={`rounded-full px-4 py-2 text-sm transition-colors ${
+              className={`min-h-11 rounded-full px-4 py-2 text-sm transition-colors ${
                 onlyFitting ? 'bg-[#16181D] text-white' : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
               }`}
             >
@@ -171,7 +182,7 @@ export default function ReplaceComponent() {
               type="button"
               onClick={() => setOnlyFitting(false)}
               aria-pressed={!onlyFitting}
-              className={`rounded-full px-4 py-2 text-sm transition-colors ${
+              className={`min-h-11 rounded-full px-4 py-2 text-sm transition-colors ${
                 !onlyFitting ? 'bg-[#16181D] text-white' : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
               }`}
             >
@@ -179,103 +190,151 @@ export default function ReplaceComponent() {
             </button>
           </div>
 
-          <div className="mt-4 hidden grid-cols-[1.3fr_0.9fr_0.9fr_0.6fr_auto] gap-3 border-b border-[#F0F1F4] pb-2 text-xs font-medium text-[#6B6F7B] md:grid">
-            <span>Деталь</span>
-            <span>Совместимость</span>
-            <span>Лучшая цена</span>
-            <span>К сборке</span>
-            <span />
-          </div>
-
-          {candidates.length === 0 && (
-            <p className="py-6 text-center text-sm text-[#9AA0AB]">Проверяем совместимость…</p>
+          {error && (
+            <div role="alert" className="mt-4 rounded-lg bg-[#FDECEA] px-3 py-3 text-sm text-[#B3261E]">
+              <p>{error}</p>
+              <button
+                type="button"
+                onClick={() => setRetryKey((value) => value + 1)}
+                className="mt-2 min-h-11 rounded-lg border border-[#B3261E] px-3 py-2 font-medium hover:bg-white"
+              >
+                Повторить
+              </button>
+            </div>
           )}
 
-          <ul className="divide-y divide-[#F0F1F4]">
-            {visible.map((c) => {
-              const isCurrent = !isMultiStorage && c.component.id === currentItem?.component.id
-              const delta =
-                !isMultiStorage && category !== 'memory' && c.component.best_price != null && currentItem?.price != null
-                  ? c.component.best_price - currentItem.price
-                  : null
-              return (
-                <li
-                  key={c.component.id}
-                  className="grid grid-cols-1 gap-2 py-3 md:grid-cols-[1.3fr_0.9fr_0.9fr_0.6fr_auto] md:items-center md:gap-3"
-                >
-                  <span className="text-sm font-semibold text-[#16181D]">{c.component.name}</span>
-                  <span>
-                    {c.compat === 'ok' && (
-                      <span className="rounded-full bg-[#E7F6EC] px-2 py-0.5 text-xs font-medium text-[#1E8E4B]">
-                        Подходит
+          {loading ? <CandidatesSkeleton /> : (
+            <>
+              <p className="mt-4 text-xs leading-5 text-[#6B6F7B]">
+                Для сравнения выбрано: {compareIds.length} из 2
+              </p>
+              {compared.length === 2 && (
+                <details open className="mt-3 rounded-xl border border-[#E8E9EE] bg-[#FAFAFC] p-4">
+                  <summary className="min-h-11 cursor-pointer text-sm font-semibold text-[#16181D]">
+                    Сравнение характеристик
+                  </summary>
+                  <div className="mt-3 min-w-0">
+                    <div className="grid grid-cols-[minmax(72px,0.7fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b border-[#E8E9EE] pb-3 text-xs font-semibold text-[#16181D]">
+                      <span>Параметр</span>
+                      {compared.map((candidate) => <span key={candidate.component.id} className="break-words">{candidate.component.name}</span>)}
+                    </div>
+                    {[
+                      ['Характеристики', ...compared.map((candidate) => specLine(candidate.component))],
+                      ['Цена', ...compared.map((candidate) => formatPrice(candidate.component.best_price))],
+                      ['Потребление', ...compared.map((candidate) => `${candidate.component.power_draw_wt} Вт`)],
+                      ['Совместимость', ...compared.map((candidate) => compatLabel(candidate.compat))],
+                    ].map(([label, first, second]) => (
+                      <div key={label} className="grid grid-cols-[minmax(72px,0.7fr)_minmax(0,1fr)_minmax(0,1fr)] gap-2 border-b border-[#E8E9EE] py-3 text-xs leading-5 last:border-0">
+                        <span className="text-[#6B6F7B]">{label}</span>
+                        <span className="break-words text-[#16181D]">{first}</span>
+                        <span className="break-words text-[#16181D]">{second}</span>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
+
+              <div className="mt-4 hidden grid-cols-[1.3fr_0.9fr_0.9fr_0.6fr_auto] gap-3 border-b border-[#F0F1F4] pb-2 text-xs font-medium text-[#6B6F7B] lg:grid">
+                <span>Деталь</span>
+                <span>Совместимость</span>
+                <span>Лучшая цена</span>
+                <span>К сборке</span>
+                <span />
+              </div>
+
+              <ul className="divide-y divide-[#F0F1F4]">
+                {visible.map((candidate) => {
+                  const isCurrent = !isMultiStorage && candidate.component.id === currentItem?.component.id
+                  const delta =
+                    !isMultiStorage && category !== 'memory' && candidate.component.best_price != null && currentItem?.price != null
+                      ? candidate.component.best_price - currentItem.price
+                      : null
+                  const isCompared = compareIds.includes(candidate.component.id)
+                  return (
+                    <li
+                      key={candidate.component.id}
+                      className="grid min-w-0 grid-cols-1 gap-3 py-4 lg:grid-cols-[1.3fr_0.9fr_0.9fr_0.6fr_auto] lg:items-center"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <ComponentImage src={candidate.component.image_url} alt={candidate.component.name} category={candidate.component.category} className="h-16 w-16" />
+                        <span className="min-w-0 break-words text-sm font-semibold text-[#16181D]">{candidate.component.name}</span>
+                      </div>
+                      <span>
+                        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                          candidate.compat === 'ok'
+                            ? 'bg-[#E7F6EC] text-[#1E8E4B]'
+                            : candidate.compat === 'unknown'
+                              ? 'bg-[#FFF6E5] text-[#B26A00]'
+                              : 'bg-[#FDECEA] text-[#B3261E]'
+                        }`}>
+                          {compatLabel(candidate.compat)}
+                        </span>
                       </span>
-                    )}
-                    {c.compat === 'unknown' && (
-                      <span className="rounded-full bg-[#FFF6E5] px-2 py-0.5 text-xs font-medium text-[#B26A00]">
-                        Не подтверждается
+                      <span className="text-sm font-semibold text-[#16181D]">
+                        {candidate.component.best_price != null ? (
+                          <>
+                            {formatPrice(category === 'memory' ? candidate.component.price_per_module : candidate.component.best_price)}
+                            {category === 'memory' && (
+                              <span className="block text-xs font-normal text-[#6B6F7B]">
+                                {(candidate.component.modules_count ?? 1) === 1
+                                  ? 'за одну планку'
+                                  : `за планку · магазинный комплект ${candidate.component.modules_count} шт. — ${formatPrice(candidate.component.best_price)}`}
+                              </span>
+                            )}
+                            {candidate.component.price_source && (
+                              <span className="block text-xs font-normal text-[#6B6F7B]">{candidate.component.price_source.store}</span>
+                            )}
+                          </>
+                        ) : 'Цена не определена'}
                       </span>
-                    )}
-                    {c.compat === 'bad' && (
-                      <span className="rounded-full bg-[#FDECEA] px-2 py-0.5 text-xs font-medium text-[#B3261E]">
-                        Не подходит
+                      <span className="text-sm text-[#6B6F7B]">
+                        {isCurrent
+                          ? 'текущая'
+                          : delta != null && delta !== 0
+                            ? `${delta > 0 ? '+' : '−'}${Math.abs(delta).toLocaleString('ru-RU')} ₽`
+                            : '—'}
                       </span>
-                    )}
-                  </span>
-                  <span className="text-sm font-semibold text-[#16181D]">
-                    {c.component.best_price != null ? (
-                      <>
-                        {formatPrice(category === 'memory' ? c.component.price_per_module : c.component.best_price)}
-                        {category === 'memory' && (
-                          <span className="block text-xs font-normal text-[#6B6F7B]">
-                            за планку · комплект {formatPrice(c.component.best_price)}
-                          </span>
-                        )}
-                        {c.component.price_source && (
-                          <span className="block text-xs font-normal text-[#6B6F7B]">
-                            {c.component.price_source.store}
-                          </span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="rounded-full bg-[#F5F6F8] px-2 py-0.5 text-xs font-medium text-[#6B6F7B]">
-                        Цена не определена
+                      <span className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          aria-pressed={isCompared}
+                          onClick={() => toggleCompare(candidate.component.id)}
+                          className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${
+                            isCompared ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]' : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
+                          }`}
+                        >
+                          Сравнить
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isCurrent || candidate.compat === 'bad' || busy}
+                          onClick={() => choose(candidate)}
+                          className={`min-h-11 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+                            isCurrent || candidate.compat === 'bad'
+                              ? 'cursor-not-allowed border border-[#E8E9EE] text-[#9AA0AB]'
+                              : 'bg-[#2E44D6] text-white hover:bg-[#2539B8]'
+                          }`}
+                        >
+                          {busy ? 'Сохраняем…' : isMultiStorage ? 'Добавить' : 'Выбрать'}
+                        </button>
                       </span>
-                    )}
-                  </span>
-                  <span className="text-sm text-[#6B6F7B]">
-                    {isCurrent
-                      ? 'текущая'
-                      : delta != null && delta !== 0
-                        ? `${delta > 0 ? '+' : '−'}${Math.abs(delta).toLocaleString('ru-RU')} ₽`
-                        : '—'}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={isCurrent || c.compat === 'bad' || busy}
-                    onClick={() => choose(c)}
-                    className={`w-fit rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-                      isCurrent || c.compat === 'bad'
-                        ? 'cursor-not-allowed border border-[#E8E9EE] text-[#9AA0AB]'
-                        : 'bg-[#2E44D6] text-white hover:bg-[#2539B8]'
-                    }`}
-                  >
-                    {isMultiStorage ? 'Добавить' : 'Выбрать'}
-                  </button>
-                </li>
-              )
-            })}
-            {visible.length === 0 && candidates.length > 0 && (
-              <li className="py-6 text-center text-sm text-[#9AA0AB]">
-                Подходящих деталей нет — переключите фильтр на «Все».
-              </li>
-            )}
-          </ul>
+                    </li>
+                  )
+                })}
+                {visible.length === 0 && !error && (
+                  <li className="py-6 text-center text-sm text-[#9AA0AB]">
+                    Подходящих деталей нет — переключите фильтр на «Все».
+                  </li>
+                )}
+              </ul>
+            </>
+          )}
 
           <p className="mt-4 border-t border-[#F0F1F4] pt-3 text-xs leading-relaxed text-[#9AA0AB]">
             «Не подходит»: деталь несовместима со сборкой. «Не подтверждается»: данных о
             совместимости нет — уточните у магазина.
           </p>
-        </div>
+        </section>
       </div>
     </main>
   )

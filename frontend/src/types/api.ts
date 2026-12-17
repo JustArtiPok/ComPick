@@ -44,6 +44,8 @@ export interface Component {
   brand: string
   category: Category
   best_price: number | null
+  /** Фотография именно этой модели комплектующего */
+  image_url: string | null
   /** Цена одной планки для оперативной памяти */
   price_per_module?: number | null
   /** Количество в сохранённой сборке: планок памяти или накопителей */

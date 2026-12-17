@@ -2,14 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '@/lib/api'
 import { CATEGORY_LABEL, formatPrice } from '@/lib/labels'
+import { COMPONENT_GUIDES } from '@/lib/componentGuides'
+import ComponentImage from '@/components/ComponentImage'
 import type { Component } from '@/types/api'
-
-/** Куда ведёт «К товару в магазине» — сайты магазинов из каталога */
-const STORE_URL: Record<string, string> = {
-  DNS: 'https://www.dns-shop.ru',
-  Ситилинк: 'https://www.citilink.ru',
-  Регард: 'https://www.regard.ru',
-}
 
 function specs(c: Component): [string, string][] {
   const rows: [string, string][] = []
@@ -45,7 +40,9 @@ function specs(c: Component): [string, string][] {
   return rows
 }
 
-function offerStatus(o: { availability: string; is_stale: boolean }) {
+function offerStatus(o: { availability: string; is_stale: boolean; is_demo: boolean }) {
+  if (o.is_demo)
+    return { label: 'Демо-цена · проверить', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
   if (o.availability === 'unknown')
     return { label: 'Наличие не подтверждено', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
   if (o.availability !== 'in_stock')
@@ -54,8 +51,9 @@ function offerStatus(o: { availability: string; is_stale: boolean }) {
   return { label: 'В наличии', cls: 'bg-[#E7F6EC] text-[#1E8E4B]' }
 }
 
-function updatedLabel(o: { updated_at: string; is_stale: boolean }) {
+function updatedLabel(o: { updated_at: string; is_stale: boolean; is_demo: boolean }) {
   const date = new Date(o.updated_at).toLocaleDateString('ru-RU')
+  if (o.is_demo) return `${date} · демонстрационная цена`
   return o.is_stale ? `${date} · не актуально` : `${date} · актуально`
 }
 
@@ -95,31 +93,41 @@ export default function ComponentDetail() {
         {' / '}
         {CATEGORY_LABEL[item.category]}
       </nav>
-      <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#16181D]">{item.name}</h1>
+      <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-[#16181D] sm:text-3xl">{item.name}</h1>
       <p className="mt-1 text-sm text-[#6B6F7B]">
         {CATEGORY_LABEL[item.category]} · {item.brand}
       </p>
 
-      <div className="mt-6 grid gap-6 md:grid-cols-[1fr_1.5fr]">
-        <section className="h-fit rounded-2xl border border-[#E8E9EE] bg-white p-5">
-          <h2 className="text-base font-semibold text-[#16181D]">Характеристики</h2>
+      <section className="mt-5 grid min-w-0 gap-5 rounded-2xl border border-[#E8E9EE] bg-white p-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:p-5">
+        <ComponentImage src={item.image_url} alt={item.name} category={item.category} className="h-32 w-32 sm:h-36 sm:w-36" />
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-[#16181D]">Зачем нужна эта деталь</h2>
+          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]">{COMPONENT_GUIDES[item.category].purpose}</p>
+          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]"><span className="font-medium text-[#16181D]">Как сэкономить: </span>{COMPONENT_GUIDES[item.category].saving}</p>
+          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]"><span className="font-medium text-[#16181D]">Важно: </span>{COMPONENT_GUIDES[item.category].caution}</p>
+        </div>
+      </section>
+
+      <div className="mt-6 grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
+        <details className="h-fit min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-5">
+          <summary className="min-h-11 cursor-pointer py-2 text-base font-semibold text-[#16181D]">Характеристики</summary>
           <dl className="mt-3 divide-y divide-[#F0F1F4]">
             {specs(item).map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between py-2.5 text-sm">
-                <dt className="text-[#6B6F7B]">{k}</dt>
-                <dd className="font-medium text-[#16181D]">{v}</dd>
+              <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 py-2.5 text-sm">
+                <dt className="break-words text-[#6B6F7B]">{k}</dt>
+                <dd className="break-words text-right font-medium text-[#16181D]">{v}</dd>
               </div>
             ))}
           </dl>
-        </section>
+        </details>
 
-        <section className="rounded-2xl border border-[#E8E9EE] bg-white p-5">
+        <section className="min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-5">
           <h2 className="text-base font-semibold text-[#16181D]">Предложения магазинов</h2>
-          <p className="mt-1 text-xs text-[#6B6F7B]">
-            Цены на дату среза. Для поисковых ссылок наличие требует проверки в магазине
+          <p className="mt-1 text-xs leading-5 text-[#6B6F7B]">
+            Подтверждённые и демонстрационные цены помечены отдельно. Наличие и стоимость проверяйте на странице товара в магазине
           </p>
 
-          <div className="mt-4 hidden grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] gap-3 border-b border-[#F0F1F4] pb-2 text-xs font-medium text-[#6B6F7B] md:grid">
+          <div className="mt-4 hidden grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] gap-3 border-b border-[#F0F1F4] pb-2 text-xs font-medium text-[#6B6F7B] lg:grid">
             <span>Магазин</span>
             <span>Цена</span>
             <span>Наличие</span>
@@ -130,22 +138,24 @@ export default function ComponentDetail() {
           <ul className="divide-y divide-[#F0F1F4]">
             {offers.map((o, i) => {
               const s = offerStatus(o)
-              const url = o.url ?? STORE_URL[o.store_name]
+              const url = o.url
               return (
                 <li
                   key={o.store_id}
-                  className="grid grid-cols-1 gap-2 py-3 md:grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] md:items-center md:gap-3"
+                  className="grid grid-cols-1 gap-2 py-3 lg:grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] lg:items-center lg:gap-3"
                 >
                   <span className="text-sm font-semibold text-[#16181D]">{o.store_name}</span>
                   <span className="text-sm font-semibold text-[#16181D]">
                     {formatPrice(item.category === 'memory' ? o.price / (item.modules_count ?? 1) : o.price)}
                     {item.category === 'memory' && (
                       <span className="block text-xs font-normal text-[#6B6F7B]">
-                        за планку · комплект {formatPrice(o.price)}
+                        {(item.modules_count ?? 1) === 1
+                          ? 'за одну планку'
+                          : `за планку · магазинный комплект ${item.modules_count} шт. — ${formatPrice(o.price)}`}
                       </span>
                     )}
-                    {i === 0 && !o.is_stale && (
-                      <span className="ml-1 text-xs font-medium text-[#1E8E4B]">· лучшая</span>
+                    {i === 0 && !o.is_stale && !o.is_demo && (
+                      <span className="ml-1 text-xs font-medium text-[#1E8E4B]">· лучшая подтверждённая</span>
                     )}
                   </span>
                   <span>
