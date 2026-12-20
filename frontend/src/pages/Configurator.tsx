@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
 import { moveCardLight } from '@/lib/cardLight'
@@ -534,17 +535,24 @@ export default function Configurator() {
           <label htmlFor="memory-capacity" className="mt-2 block text-sm font-medium text-[#16181D]">
             Желаемый объём ОЗУ
           </label>
-          <select
-            id="memory-capacity"
-            value={memoryCapacityGb ?? ''}
-            onChange={(event) => setMemoryCapacityGb(event.target.value ? Number(event.target.value) : null)}
-            className="mt-2 min-h-11 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2 text-sm outline-none focus:border-[#2E44D6] max-[359px]:px-1 max-[359px]:text-[13px] sm:w-[17rem]"
-          >
-            <option value="">Любой — подобрать под бюджет</option>
-            {[8, 16, 32, 64, 96, 128, 192].map((capacity) => (
-              <option key={capacity} value={capacity}>{capacity} ГБ</option>
-            ))}
-          </select>
+          <div className="relative mt-2 w-full sm:w-[17rem]">
+            <select
+              id="memory-capacity"
+              value={memoryCapacityGb ?? ''}
+              onChange={(event) => setMemoryCapacityGb(event.target.value ? Number(event.target.value) : null)}
+              className="block min-h-11 w-full appearance-none rounded-lg border border-[#E8E9EE] bg-white px-5 py-2 text-center text-sm [text-align-last:center] outline-none focus:border-[#2E44D6] max-[359px]:text-[13px] forced-colors:appearance-auto"
+            >
+              <option value="">Любой — подобрать под бюджет</option>
+              {[8, 16, 32, 64, 96, 128, 192].map((capacity) => (
+                <option key={capacity} value={capacity}>{capacity} ГБ</option>
+              ))}
+            </select>
+            <ChevronDown
+              aria-hidden="true"
+              size={16}
+              className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-[#16181D] forced-colors:hidden"
+            />
+          </div>
           <p className="mt-1 text-xs leading-5 text-[#6B6F7B]">
             Подберём количество планок с учётом слотов и лимита материнской платы.
           </p>
