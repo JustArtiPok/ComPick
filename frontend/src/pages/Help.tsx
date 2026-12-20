@@ -31,7 +31,7 @@ export default function Help() {
 
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         {terms.map((t) => (
-          <article key={t.term} className="rounded-2xl border border-[#E8E9EE] bg-white p-5">
+          <article key={t.term} className="cp-info rounded-2xl border border-[#E8E9EE] bg-white p-5">
             <h2 className="text-base font-semibold text-[#16181D]">{t.term}</h2>
             <p className="mt-2 text-sm leading-relaxed text-[#6B6F7B]">{t.text}</p>
           </article>
@@ -48,7 +48,7 @@ export default function Help() {
         </p>
         <Link
           to="/help/data"
-          className="mt-3 inline-block rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]"
+          className="cp-action mt-3 inline-block rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]"
         >
           Читать
         </Link>

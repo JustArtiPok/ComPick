@@ -74,7 +74,7 @@ export default function ComponentDetail() {
     return (
       <main className="mx-auto max-w-6xl px-4 py-8">
         <p role="alert" className="rounded-lg bg-[#FDECEA] px-3 py-2 text-sm text-[#B3261E]">{error}</p>
-        <Link to="/catalog" className="mt-4 inline-block text-sm text-[#2E44D6] hover:underline">
+        <Link to="/catalog" className="cp-link mt-4 inline-block text-sm text-[#2E44D6] hover:underline">
           ← Назад в каталог
         </Link>
       </main>
@@ -89,7 +89,7 @@ export default function ComponentDetail() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
       <nav className="text-sm text-[#6B6F7B]" aria-label="Хлебные крошки">
-        <Link to="/catalog" className="hover:text-[#16181D]">Каталог</Link>
+        <Link to="/catalog" className="cp-link hover:text-[#16181D]">Каталог</Link>
         {' / '}
         {CATEGORY_LABEL[item.category]}
       </nav>
@@ -142,7 +142,7 @@ export default function ComponentDetail() {
               return (
                 <li
                   key={o.store_id}
-                  className="grid grid-cols-1 gap-2 py-3 lg:grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] lg:items-center lg:gap-3"
+                  className="cp-row grid grid-cols-1 gap-2 py-3 lg:grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] lg:items-center lg:gap-3"
                 >
                   <span className="text-sm font-semibold text-[#16181D]">{o.store_name}</span>
                   <span className="text-sm font-semibold text-[#16181D]">
@@ -169,7 +169,7 @@ export default function ComponentDetail() {
                       href={url}
                       target="_blank"
                       rel="noreferrer"
-                      className={`w-fit rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
+                      className={`cp-action w-fit rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                         i === 0
                           ? 'bg-[#2E44D6] text-white hover:bg-[#2539B8]'
                           : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'

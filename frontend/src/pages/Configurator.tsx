@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
+import { moveCardLight } from '@/lib/cardLight'
 import { useAuth } from '@/lib/auth'
 import CategoryIcon from '@/components/CategoryIcon'
 import ComponentImage from '@/components/ComponentImage'
@@ -328,7 +329,7 @@ export default function Configurator() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="mt-4 min-h-11 rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm hover:bg-[#F5F6F8]"
+          className="cp-action mt-4 min-h-11 rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm hover:bg-[#F5F6F8]"
         >
           Повторить загрузку
         </button>
@@ -370,7 +371,7 @@ export default function Configurator() {
             <button
               type="button"
               onClick={() => navigate('/configurator/replace/storage')}
-              className="shrink-0 rounded-lg bg-[#2E44D6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
+              className="cp-action shrink-0 rounded-lg bg-[#2E44D6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
             >
               Выбрать
             </button>
@@ -378,10 +379,10 @@ export default function Configurator() {
         )}
         {storages.map((s) => (
           <div key={s.component.id}>
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
+            <div onPointerMove={moveCardLight} className="cp-card flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
               <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
               <ComponentImage src={s.component.image_url} alt={s.component.name} category="storage" className="h-16 w-16" />
-              <button type="button" onClick={() => showPrices(s.component.id)} className="min-w-0 flex-1 basis-44 text-left">
+              <button type="button" onClick={() => showPrices(s.component.id)} className="cp-model min-w-0 flex-1 basis-44 text-left">
                 <span className="block break-words text-sm font-semibold text-[#16181D]">{s.component.name}</span>
                 <span className="block text-xs leading-5 text-[#6B6F7B]">{specLine(s.component)}</span>
                 {(s.quantity ?? 1) > 1 && <span className="block text-xs font-medium text-[#2E44D6]">Количество: {s.quantity}</span>}
@@ -398,7 +399,7 @@ export default function Configurator() {
                   onClick={() => attemptAdd('storage', s.component.id)}
                   aria-label={`Добавить ещё один накопитель: ${s.component.name}`}
                   title="Добавить такой же накопитель"
-                  className="min-h-11 min-w-11 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
+                  className="cp-action min-h-11 min-w-11 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
                 >+</button>
                 <button
                   type="button"
@@ -406,13 +407,13 @@ export default function Configurator() {
                   onClick={() => setLockedComponentIds((ids) => ids.includes(s.component.id)
                     ? ids.filter((id) => id !== s.component.id)
                     : [...ids, s.component.id])}
-                  className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${lockedComponentIds.includes(s.component.id) ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]' : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'}`}
+                  className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${lockedComponentIds.includes(s.component.id) ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]' : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'}`}
                 >{lockedComponentIds.includes(s.component.id) ? 'Закреплено' : 'Закрепить'}</button>
                 <button
                   type="button"
                   onClick={() => handleRemoveStorage(s.component.id)}
                   aria-label={`Убрать: ${s.component.name}`}
-                  className="min-h-11 min-w-11 rounded-lg border border-[#E8E9EE] px-2 py-2 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                  className="cp-action min-h-11 min-w-11 rounded-lg border border-[#E8E9EE] px-2 py-2 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
                 >✕</button>
               </span>
             </div>
@@ -430,7 +431,7 @@ export default function Configurator() {
           <button
             type="button"
             onClick={() => navigate('/configurator/replace/storage')}
-            className="w-full rounded-xl border border-dashed border-[#E8E9EE] px-4 py-2.5 text-sm font-medium text-[#2E44D6] hover:bg-[#F5F6F8]"
+            className="cp-action w-full rounded-xl border border-dashed border-[#E8E9EE] px-4 py-2.5 text-sm font-medium text-[#2E44D6] hover:bg-[#F5F6F8]"
           >
             + Добавить накопитель
           </button>
@@ -451,14 +452,14 @@ export default function Configurator() {
             type="button"
             onClick={openSaveDialog}
             disabled={saving}
-            className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8] focus-visible:outline-2 focus-visible:outline-[#2E44D6]"
+            className="cp-action rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8] focus-visible:outline-2 focus-visible:outline-[#2E44D6]"
           >
             {saving ? 'Сохраняем…' : user ? 'Сохранить' : 'Войти и сохранить'}
           </button>
           <button
             type="button"
             onClick={() => setOrderOpen(true)}
-            className="rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2E44D6]"
+            className="cp-action rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2E44D6]"
           >
             Список для заказа
           </button>
@@ -487,7 +488,7 @@ export default function Configurator() {
                       return [...current, profile.name]
                     })
                   }}
-                  className={`min-h-11 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#2E44D6] ${
+                  className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#2E44D6] ${
                     selected
                       ? 'border-[#2E44D6] bg-[#EEF0FF] font-semibold text-[#2539B8]'
                       : 'border-[#E8E9EE] bg-white text-[#16181D] hover:bg-[#F5F6F8]'
@@ -577,7 +578,7 @@ export default function Configurator() {
             const hasNotice = rowWarnings.length > 0
             return (
               <div key={cat}>
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
+                <div onPointerMove={moveCardLight} className="cp-card flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
                   <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category={cat} />{CATEGORY_LABEL[cat]}</span>
                   {item ? (
                     <>
@@ -590,7 +591,7 @@ export default function Configurator() {
                       <button
                         type="button"
                         onClick={() => showPrices(item.component.id)}
-                        className="min-w-0 flex-1 basis-48 text-left"
+                        className="cp-model min-w-0 flex-1 basis-48 text-left"
                       >
                         <span className="block break-words text-sm font-semibold text-[#16181D]">
                           {item.component.name}
@@ -639,7 +640,7 @@ export default function Configurator() {
                             onClick={() => attemptAdd('memory', item.component.id)}
                             aria-label={`Добавить ещё ${item.component.modules_count === 2 ? 'комплект из двух планок' : 'одну планку'} памяти`}
                             title={item.component.modules_count === 2 ? 'Добавить такой же комплект 2 шт.' : 'Добавить одну планку'}
-                            className="min-h-11 min-w-11 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
+                            className="cp-action min-h-11 min-w-11 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
                           >
                             +
                           </button>
@@ -650,7 +651,7 @@ export default function Configurator() {
                           onClick={() => setLockedComponentIds((ids) => ids.includes(item.component.id)
                             ? ids.filter((id) => id !== item.component.id)
                             : [...ids, item.component.id])}
-                          className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${
+                          className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${
                             lockedComponentIds.includes(item.component.id)
                               ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]'
                               : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
@@ -661,7 +662,7 @@ export default function Configurator() {
                         <button
                           type="button"
                           onClick={() => navigate(`/configurator/replace/${cat}`)}
-                          className="min-h-11 rounded-lg border border-[#E8E9EE] px-3 py-2 text-xs font-medium text-[#16181D] hover:bg-[#F5F6F8]"
+                          className="cp-action min-h-11 rounded-lg border border-[#E8E9EE] px-3 py-2 text-xs font-medium text-[#16181D] hover:bg-[#F5F6F8]"
                         >
                           Заменить
                         </button>
@@ -669,7 +670,7 @@ export default function Configurator() {
                           type="button"
                           onClick={() => handleRemove(cat)}
                           aria-label={`Убрать: ${CATEGORY_LABEL[cat]}`}
-                          className="min-h-11 min-w-11 rounded-lg border border-[#E8E9EE] px-2 py-2 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                          className="cp-action min-h-11 min-w-11 rounded-lg border border-[#E8E9EE] px-2 py-2 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
                         >
                           ✕
                         </button>
@@ -687,7 +688,7 @@ export default function Configurator() {
                       <button
                         type="button"
                         onClick={() => navigate(`/configurator/replace/${cat}`)}
-                        className="min-h-11 shrink-0 rounded-lg bg-[#2E44D6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
+                        className="cp-action min-h-11 shrink-0 rounded-lg bg-[#2E44D6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
                       >
                         Выбрать
                       </button>
@@ -732,7 +733,7 @@ export default function Configurator() {
                       onClick={() => alternatives[cat]
                         ? setAlternatives((prev) => ({ ...prev, [cat]: undefined }))
                         : probeAlternatives(build, cat, item.component.id)}
-                      className="mt-3 min-h-11 rounded-lg border border-[#B26A00] px-3 py-2 text-xs font-semibold text-[#8A5200] hover:bg-white"
+                      className="cp-action mt-3 min-h-11 rounded-lg border border-[#B26A00] px-3 py-2 text-xs font-semibold text-[#8A5200] hover:bg-white"
                     >
                       {alternatives[cat] ? 'Скрыть варианты замены' : 'Подобрать совместимую замену'}
                     </button>
@@ -749,7 +750,7 @@ export default function Configurator() {
                             <button
                               type="button"
                               onClick={() => attemptAdd(cat, alt.component.id)}
-                              className="min-h-11 rounded-lg bg-[#2E44D6] px-3 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
+                              className="cp-action min-h-11 rounded-lg bg-[#2E44D6] px-3 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
                             >Выбрать</button>
                           </div>
                         ))}
@@ -817,7 +818,7 @@ export default function Configurator() {
                               <button
                                 type="button"
                                 onClick={() => attemptAdd(cat, alt.component.id)}
-                                className="shrink-0 rounded-lg bg-[#2E44D6] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2539B8]"
+                                className="cp-action shrink-0 rounded-lg bg-[#2E44D6] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2539B8]"
                               >
                                 Выбрать
                               </button>
@@ -940,7 +941,7 @@ export default function Configurator() {
                             href={o.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-[#2E44D6] hover:underline"
+                            className="cp-link text-[#2E44D6] hover:underline"
                           >
                             {o.store_name} ↗
                           </a>
@@ -1012,14 +1013,14 @@ export default function Configurator() {
                 type="button"
                 onClick={() => setSaveOpen(false)}
                 disabled={saving}
-                className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm text-[#16181D] hover:bg-[#F5F6F8]"
+                className="cp-action rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm text-[#16181D] hover:bg-[#F5F6F8]"
               >
                 Отмена
               </button>
               <button
                 type="submit"
                 disabled={saving || !saveName.trim()}
-                className="rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8] disabled:opacity-60"
+                className="cp-action rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8] disabled:opacity-60"
               >
                 {saving ? 'Сохраняем…' : 'Сохранить'}
               </button>
@@ -1048,7 +1049,7 @@ export default function Configurator() {
                 type="button"
                 onClick={() => setOrderOpen(false)}
                 aria-label="Закрыть"
-                className="rounded-lg border border-[#E8E9EE] px-2.5 py-1 text-sm text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                className="cp-action rounded-lg border border-[#E8E9EE] px-2.5 py-1 text-sm text-[#6B6F7B] hover:bg-[#F5F6F8]"
               >
                 ✕
               </button>

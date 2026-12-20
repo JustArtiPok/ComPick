@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
+import { moveCardLight } from '@/lib/cardLight'
 import { formatPrice, specLine } from '@/lib/labels'
 import { COMPONENT_GUIDES } from '@/lib/componentGuides'
 import ComponentImage from '@/components/ComponentImage'
@@ -149,13 +150,13 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
             {CATEGORIES.map((category) => (
               <li key={category} className="shrink-0">
                 <button type="button" onClick={() => changeCategory(category)} aria-pressed={tab === category}
-                  className={`min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#2E44D6] md:w-full md:px-2 ${tab === category ? 'bg-[#EEF0FF] font-semibold text-[#2539B8]' : 'text-[#6B6F7B] hover:bg-[#F5F6F8]'}`}>
+                  className={`cp-category min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#2E44D6] md:w-full md:px-2 ${tab === category ? 'bg-[#EEF0FF] font-semibold text-[#2539B8]' : 'text-[#6B6F7B] hover:bg-[#F5F6F8]'}`}>
                   {CATEGORY_PLURAL[category]}
                 </button>
               </li>
             ))}
           </ul>
-          <button type="button" onClick={resetFilters} className="mt-3 min-h-11 w-full rounded-lg border border-[#E8E9EE] px-3 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]">
+          <button type="button" onClick={resetFilters} className="cp-action mt-3 min-h-11 w-full rounded-lg border border-[#E8E9EE] px-3 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]">
             Сбросить фильтры
           </button>
         </aside>
@@ -197,7 +198,7 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
           {error && (
             <div role="alert" className="mt-4 rounded-lg bg-[#FDECEA] px-3 py-3 text-sm text-[#B3261E]">
               <p>{error}</p>
-              <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="mt-2 min-h-11 rounded-lg border border-[#B3261E] px-3 py-2 font-medium hover:bg-white">Повторить</button>
+              <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="cp-action mt-2 min-h-11 rounded-lg border border-[#B3261E] px-3 py-2 font-medium hover:bg-white">Повторить</button>
             </div>
           )}
           <p className="mt-4 text-sm text-[#6B6F7B]" aria-live="polite">{loading ? 'Загружаем модели…' : `Найдено моделей: ${visible.length}`}</p>
@@ -208,11 +209,11 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
                 const status = freshness(component)
                 const isSingleModule = component.category === 'memory' && (component.modules_count ?? 1) === 1
                 return (
-                  <li key={component.id} className="min-w-0 rounded-xl border border-[#E8E9EE] p-4">
+                  <li key={component.id} onPointerMove={moveCardLight} className="cp-card min-w-0 rounded-xl border border-[#E8E9EE] p-4">
                     <div className="flex min-w-0 items-start gap-3">
                       <ComponentImage src={component.image_url} alt={component.name} category={component.category} className="h-20 w-20 sm:h-24 sm:w-24" />
                       <div className="min-w-0 flex-1">
-                        <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="text-left text-sm font-semibold leading-5 text-[#16181D] hover:text-[#2539B8]">
+                        <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="cp-model text-left text-sm font-semibold leading-5 text-[#16181D] hover:text-[#2539B8]">
                           {component.name}
                         </button>
                         <p className="mt-1 text-xs leading-5 text-[#6B6F7B]">{specLine(component)}</p>
@@ -232,7 +233,7 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
                         <p>{COMPONENT_GUIDES[component.category].saving}</p>
                       </div>
                     </details>
-                    <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="mt-2 min-h-11 w-full rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]">
+                    <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="cp-action mt-2 min-h-11 w-full rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]">
                       Характеристики и цены
                     </button>
                   </li>

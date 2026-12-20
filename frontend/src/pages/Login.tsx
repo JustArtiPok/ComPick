@@ -52,7 +52,7 @@ export default function Login() {
             key={m}
             type="button"
             onClick={() => { setMode(m); setError(null) }}
-            className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
+            className={`cp-action flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${
               mode === m ? 'bg-[#16181D] text-white' : 'text-[#6B6F7B] hover:text-[#16181D]'
             }`}
           >
@@ -94,7 +94,7 @@ export default function Login() {
         <button
           type="submit"
           disabled={loading}
-          className="mt-5 w-full rounded-xl bg-[#2E44D6] py-3 text-sm font-semibold text-white hover:bg-[#2539B8] disabled:opacity-60"
+          className="cp-action mt-5 w-full rounded-xl bg-[#2E44D6] py-3 text-sm font-semibold text-white hover:bg-[#2539B8] disabled:opacity-60"
         >
           {loading ? 'Подождите…' : mode === 'login' ? 'Войти' : 'Создать аккаунт'}
         </button>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '@/lib/api'
+import { moveCardLight } from '@/lib/cardLight'
 import { CATEGORY_LABEL, capitalize, formatPrice } from '@/lib/labels'
 import type { Recommendation, UsageProfile } from '@/types/api'
 
@@ -81,7 +82,7 @@ export default function ReadyBuilds() {
           type="button"
           onClick={() => setFilter('all')}
           aria-pressed={filter === 'all'}
-          className={`rounded-full px-4 py-2 text-sm transition-colors ${
+          className={`cp-action rounded-full px-4 py-2 text-sm transition-colors ${
             filter === 'all'
               ? 'bg-[#16181D] text-white'
               : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
@@ -95,7 +96,7 @@ export default function ReadyBuilds() {
             type="button"
             onClick={() => setFilter(p.name)}
             aria-pressed={filter === p.name}
-            className={`rounded-full px-4 py-2 text-sm transition-colors ${
+            className={`cp-action rounded-full px-4 py-2 text-sm transition-colors ${
               filter === p.name
                 ? 'bg-[#16181D] text-white'
                 : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
@@ -115,7 +116,7 @@ export default function ReadyBuilds() {
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {visible.map((card) => (
-          <article key={card.profile.id} className="rounded-2xl border border-[#E8E9EE] bg-white p-5">
+          <article key={card.profile.id} onPointerMove={moveCardLight} className="cp-card rounded-2xl border border-[#E8E9EE] bg-white p-5">
             <h2 className="text-base font-semibold text-[#16181D]">
               Сборка: {capitalize(card.profile.name)}
             </h2>
@@ -133,7 +134,7 @@ export default function ReadyBuilds() {
             <button
               type="button"
               onClick={() => openInConfigurator(card)}
-              className="mt-4 w-full rounded-lg border border-[#E8E9EE] px-4 py-2.5 text-sm font-medium text-[#16181D] transition-colors hover:bg-[#F5F6F8]"
+              className="cp-action mt-4 w-full rounded-lg border border-[#E8E9EE] px-4 py-2.5 text-sm font-medium text-[#16181D] transition-colors hover:bg-[#F5F6F8]"
             >
               Открыть в конфигураторе
             </button>

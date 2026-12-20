@@ -40,7 +40,7 @@ function SearchSuggestions({ query }: { query: string }) {
     <ul className="mt-2">
       {items.map((item) => (
         <li key={item.id}>
-          <Link to={`/catalog/${item.id}`} className="flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-[#eeebf8] focus-visible:outline-[#6246d8]">
+          <Link to={`/catalog/${item.id}`} className="cp-suggestion flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-[#eeebf8] focus-visible:outline-[#6246d8]">
             <ComponentImage src={item.image_url} alt="" category={item.category} className="size-11" />
             <span className="min-w-0 break-words">
               {item.name}
@@ -61,7 +61,7 @@ function SearchForm() {
   const query = value.trim()
 
   return (
-    <form role="search" onSubmit={(event) => {
+    <form className="cp-search" role="search" onSubmit={(event) => {
       event.preventDefault()
       if (query) navigate('/catalog', { state: { headerSearch: query } })
     }}>
@@ -74,7 +74,7 @@ function SearchForm() {
           onChange={(event) => setValue(event.target.value)}
           className="min-w-0 flex-1 rounded-lg border border-[#e9e7f1] px-3 outline-none focus:border-[#6246d8] sm:text-sm"
         />
-        <button type="submit" disabled={!query} className="min-h-11 rounded-lg bg-[#6246d8] px-3 text-sm text-white disabled:opacity-50">
+        <button type="submit" disabled={!query} className="cp-action min-h-11 rounded-lg bg-[#6246d8] px-3 text-sm text-white disabled:opacity-50">
           Найти
         </button>
       </div>
@@ -89,10 +89,10 @@ export default function SiteHeader() {
   const [open, setOpen] = useState(false)
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `flex h-[73px] items-center whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8] ${
+    `cp-tab flex h-[73px] items-center whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8] ${
       isActive
-        ? 'border-[#6246d8] font-medium text-[#6246d8]'
-        : 'border-transparent text-[#6f7080] hover:text-[#17192a]'
+        ? 'border-transparent font-medium text-[#6246d8]'
+        : 'border-transparent text-[#6f7080]'
     }`
 
   return (
@@ -101,7 +101,7 @@ export default function SiteHeader() {
         <NavLink
           to="/"
           aria-label="ComPick — на главную"
-          className="flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6246d8]"
+          className="cp-brand flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6246d8]"
           onClick={() => setOpen(false)}
         >
           <img src="/compick-mark.webp" alt="" width="40" height="40" className="size-10 object-contain" />
@@ -121,7 +121,7 @@ export default function SiteHeader() {
             <PopoverTrigger
               aria-label="Поиск по каталогу"
               title="Поиск по каталогу"
-              className="flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
+              className="cp-icon flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
             >
               <Search size={19} aria-hidden />
             </PopoverTrigger>
@@ -138,7 +138,7 @@ export default function SiteHeader() {
             to={user ? '/account' : '/login'}
             aria-label={user ? `Личный кабинет: ${user.email}` : 'Войти в личный кабинет'}
             title={user ? user.email : 'Войти'}
-            className="flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
+            className="cp-icon flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
           >
             <UserRound size={20} aria-hidden />
           </NavLink>
@@ -147,7 +147,7 @@ export default function SiteHeader() {
             onClick={() => setOpen((value) => !value)}
             aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
             aria-expanded={open}
-            className="flex size-11 items-center justify-center rounded-full text-[#17192a] transition hover:bg-[#eeebf8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8] md:hidden"
+            className="cp-icon flex size-11 items-center justify-center rounded-full text-[#17192a] transition hover:bg-[#eeebf8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8] md:hidden"
           >
             {open ? <X size={21} aria-hidden /> : <Menu size={21} aria-hidden />}
           </button>
@@ -163,7 +163,7 @@ export default function SiteHeader() {
                   to={item.to}
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
-                    `block min-h-11 rounded-xl px-4 py-3 text-sm ${
+                    `cp-menu-link block min-h-11 rounded-xl px-4 py-3 text-sm ${
                       isActive ? 'bg-[#eeebf8] font-medium text-[#6246d8]' : 'text-[#5f6171]'
                     }`
                   }

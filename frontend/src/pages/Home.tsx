@@ -53,14 +53,14 @@ export default function Home() {
             <div className="mt-8 flex flex-col items-stretch gap-5 min-[420px]:flex-row min-[420px]:items-center">
               <Link
                 to="/configurator"
-                className="inline-flex min-h-12 items-center justify-center gap-3 rounded-2xl bg-[#6246d8] px-7 py-3.5 text-sm font-semibold text-[#fff] shadow-[0_10px_30px_rgba(98,70,216,.20)] transition hover:-translate-y-0.5 hover:bg-[#5438c5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6246d8] active:translate-y-0"
+                className="cp-action cp-primary inline-flex min-h-12 items-center justify-center gap-3 rounded-2xl bg-[#6246d8] px-7 py-3.5 text-sm font-semibold text-[#fff] shadow-[0_10px_30px_rgba(98,70,216,.20)] hover:bg-[#5438c5] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6246d8]"
               >
                 Открыть конфигуратор
                 <ArrowRight size={18} aria-hidden />
               </Link>
               <Link
                 to="/catalog"
-                className="inline-flex min-h-12 items-center justify-center rounded-xl px-3 text-sm font-medium text-[#6246d8] transition hover:bg-[#ece8fb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
+                className="cp-action cp-secondary inline-flex min-h-12 items-center justify-center rounded-xl px-3 text-sm font-medium text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
               >
                 Посмотреть каталог
               </Link>
@@ -83,7 +83,7 @@ export default function Home() {
           {FEATURES.map(({ icon: Icon, title, text }) => (
             <article
               key={title}
-              className="flex min-h-[132px] items-start gap-4 rounded-[22px] border border-[#e9e5f6] bg-[#ffffff]/85 p-5 shadow-[0_8px_30px_rgba(60,45,120,.035)] sm:p-6"
+              className="cp-feature flex min-h-[132px] items-start gap-4 rounded-[22px] border border-[#e9e5f6] bg-[#ffffff]/85 p-5 shadow-[0_8px_30px_rgba(60,45,120,.035)] sm:p-6"
             >
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#eeebfb] text-[#6246d8]">
                 <Icon size={23} strokeWidth={1.9} aria-hidden />

@@ -109,3 +109,154 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Навигация: линия активного раздела остаётся видимой после ухода курсора. */
+.cp-tab {
+  position: relative;
+}
+
+.cp-tab::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #6246d8;
+  transform: scaleX(0);
+  transition: transform 200ms ease-out;
+}
+
+.cp-tab:is([aria-current="page"], :focus-visible)::after {
+  transform: scaleX(1);
+}
+
+.cp-action, .cp-category, .cp-menu-link, .cp-suggestion, .cp-card, .cp-feature, .cp-info,
+.cp-row, .cp-model, .cp-model > span:first-child, .cp-link, main summary,
+main :is(input:not([type="range"]), select), .cp-search input {
+  transition: color 160ms, background-color 160ms, border-color 180ms, box-shadow 200ms, transform 200ms ease-out;
+}
+
+.cp-icon svg, .cp-brand img, .cp-primary svg, .cp-feature svg, .cp-card img {
+  transition: transform 200ms ease-out;
+}
+
+:is(.cp-action, .cp-model, .cp-category, .cp-link, main summary):focus-visible {
+  outline: 2px solid #6246d8;
+  outline-offset: 2px;
+}
+
+.cp-card:focus-within {
+  border-color: #a494ee;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cp-tab:hover, .cp-model:hover, .cp-model:hover > span:first-child, .cp-link:hover, main summary:hover {
+    color: #6246d8;
+  }
+
+  .cp-tab:hover::after {
+    transform: scaleX(1);
+  }
+
+  .cp-tab[aria-current="page"]:hover::after {
+    box-shadow: 0 -2px 8px rgb(98 70 216 / 32%);
+  }
+
+  .cp-icon:hover {
+    box-shadow: 0 0 0 4px rgb(98 70 216 / 9%);
+  }
+
+  .cp-action:where(:enabled, a[href]):hover {
+    box-shadow: 0 5px 14px rgb(65 47 145 / 14%), 0 0 0 1px rgb(98 70 216 / 20%);
+  }
+
+  .cp-primary:hover, .cp-secondary:hover {
+    box-shadow: 0 10px 24px rgb(98 70 216 / 26%);
+  }
+
+  .cp-secondary:hover {
+    color: white;
+    background-color: #6246d8;
+  }
+
+  .cp-category:not([aria-pressed="true"]):hover, .cp-menu-link:hover, .cp-suggestion:hover {
+    color: #5438c5;
+    background-color: #f0edff;
+  }
+
+  .cp-row:hover {
+    background-color: #faf9ff;
+  }
+
+  main :is(input:not([type="range"]), select):enabled:hover:not(:focus), .cp-search input:hover:not(:focus) {
+    border-color: #a494ee;
+    box-shadow: 0 0 0 3px rgb(98 70 216 / 7%);
+  }
+
+  .cp-feature:hover, .cp-info:hover {
+    border-color: #d3cbf7;
+    box-shadow: 0 6px 20px rgb(60 45 120 / 7%);
+  }
+
+  .cp-card:hover {
+    border-color: #9986ee;
+    box-shadow: 0 10px 24px rgb(63 45 142 / 12%);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cp-brand:hover img { transform: rotate(-8deg) scale(1.08); }
+  .cp-icon:hover svg { transform: scale(1.15); }
+  .cp-primary:hover svg { transform: translateX(5px); }
+  .cp-action:where(:enabled, a[href]):hover:not(:active) { transform: translateY(-2px); }
+  .cp-category:not([aria-pressed="true"]):hover { transform: translateX(3px); }
+  .cp-feature:hover svg { transform: scale(1.12); }
+  .cp-card:hover img { transform: scale(1.04); }
+
+  .cp-card, .cp-action, .cp-category {
+    position: relative;
+  }
+
+  /* Сохраняем область наведения у края при смещении элемента. */
+  .cp-card:hover::after, .cp-action:where(:enabled, a[href]):hover::after {
+    content: '';
+    position: absolute;
+    inset: calc(100% - 1px) 0 auto;
+    height: 4px;
+  }
+
+  .cp-card:hover::after { height: 5px; }
+
+  .cp-category:not([aria-pressed="true"]):hover::after {
+    content: '';
+    position: absolute;
+    inset: 0 100% 0 auto;
+    width: 3px;
+  }
+
+  .cp-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: radial-gradient(160px circle at var(--cp-light, 50% 50%), rgb(126 96 246 / 10%), transparent);
+    opacity: 0;
+    transition: opacity 180ms;
+  }
+
+  .cp-card:hover {
+    transform: translateY(-3px);
+  }
+
+  .cp-card:hover::before {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cp-action:where(:enabled, a[href]):active, .cp-icon:active, .cp-category:active {
+    transform: scale(.98);
+    transition-duration: 80ms;
+  }
+}

@@ -128,7 +128,7 @@ export default function ReplaceComponent() {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <nav className="text-sm text-[#6B6F7B]" aria-label="Хлебные крошки">
-        <Link to="/configurator" className="hover:text-[#16181D]">Моя сборка</Link>
+        <Link to="/configurator" className="cp-link hover:text-[#16181D]">Моя сборка</Link>
         {' / Замена детали'}
       </nav>
       <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#16181D]">
@@ -172,7 +172,7 @@ export default function ReplaceComponent() {
               type="button"
               onClick={() => setOnlyFitting(true)}
               aria-pressed={onlyFitting}
-              className={`min-h-11 rounded-full px-4 py-2 text-sm transition-colors ${
+              className={`cp-action min-h-11 rounded-full px-4 py-2 text-sm transition-colors ${
                 onlyFitting ? 'bg-[#16181D] text-white' : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
               }`}
             >
@@ -182,7 +182,7 @@ export default function ReplaceComponent() {
               type="button"
               onClick={() => setOnlyFitting(false)}
               aria-pressed={!onlyFitting}
-              className={`min-h-11 rounded-full px-4 py-2 text-sm transition-colors ${
+              className={`cp-action min-h-11 rounded-full px-4 py-2 text-sm transition-colors ${
                 !onlyFitting ? 'bg-[#16181D] text-white' : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
               }`}
             >
@@ -196,7 +196,7 @@ export default function ReplaceComponent() {
               <button
                 type="button"
                 onClick={() => setRetryKey((value) => value + 1)}
-                className="mt-2 min-h-11 rounded-lg border border-[#B3261E] px-3 py-2 font-medium hover:bg-white"
+                className="cp-action mt-2 min-h-11 rounded-lg border border-[#B3261E] px-3 py-2 font-medium hover:bg-white"
               >
                 Повторить
               </button>
@@ -253,7 +253,7 @@ export default function ReplaceComponent() {
                   return (
                     <li
                       key={candidate.component.id}
-                      className="grid min-w-0 grid-cols-1 gap-3 py-4 lg:grid-cols-[1.3fr_0.9fr_0.9fr_0.6fr_auto] lg:items-center"
+                      className="cp-row grid min-w-0 grid-cols-1 gap-3 py-4 lg:grid-cols-[1.3fr_0.9fr_0.9fr_0.6fr_auto] lg:items-center"
                     >
                       <div className="flex min-w-0 items-center gap-3">
                         <ComponentImage src={candidate.component.image_url} alt={candidate.component.name} category={candidate.component.category} className="h-16 w-16" />
@@ -299,7 +299,7 @@ export default function ReplaceComponent() {
                           type="button"
                           aria-pressed={isCompared}
                           onClick={() => toggleCompare(candidate.component.id)}
-                          className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${
+                          className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${
                             isCompared ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]' : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
                           }`}
                         >
@@ -309,7 +309,7 @@ export default function ReplaceComponent() {
                           type="button"
                           disabled={isCurrent || candidate.compat === 'bad' || busy}
                           onClick={() => choose(candidate)}
-                          className={`min-h-11 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
+                          className={`cp-action min-h-11 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
                             isCurrent || candidate.compat === 'bad'
                               ? 'cursor-not-allowed border border-[#E8E9EE] text-[#9AA0AB]'
                               : 'bg-[#2E44D6] text-white hover:bg-[#2539B8]'

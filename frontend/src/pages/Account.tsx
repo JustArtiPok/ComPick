@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
+import { moveCardLight } from '@/lib/cardLight'
 import { useAuth } from '@/lib/auth'
 import { CATEGORY_LABEL, formatPrice } from '@/lib/labels'
 import type { SavedBuild } from '@/types/api'
@@ -51,7 +52,7 @@ export default function Account() {
         <button
           type="button"
           onClick={() => { void logout().then(() => navigate('/')) }}
-          className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]"
+          className="cp-action rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]"
         >
           Выйти
         </button>
@@ -71,7 +72,7 @@ export default function Account() {
           <p className="text-sm text-[#6B6F7B]">Пока пусто. Соберите ПК и нажмите «Сохранить».</p>
           <Link
             to="/configurator"
-            className="mt-4 inline-block rounded-xl bg-[#2E44D6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2539B8]"
+            className="cp-action mt-4 inline-block rounded-xl bg-[#2E44D6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2539B8]"
           >
             Открыть конфигуратор
           </Link>
@@ -79,7 +80,7 @@ export default function Account() {
       ) : (
         <ul className="mt-4 grid gap-4 md:grid-cols-2">
           {builds.map((b) => (
-            <li key={b.id} className="rounded-2xl border border-[#E8E9EE] bg-white p-5">
+            <li key={b.id} onPointerMove={moveCardLight} className="cp-card rounded-2xl border border-[#E8E9EE] bg-white p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-base font-semibold text-[#16181D]">{b.name}</p>
@@ -107,14 +108,14 @@ export default function Account() {
                 <button
                   type="button"
                   onClick={() => openInConfigurator(b)}
-                  className="flex-1 rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8]"
+                  className="cp-action flex-1 rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8]"
                 >
                   Открыть
                 </button>
                 <button
                   type="button"
                   onClick={() => handleDelete(b.id)}
-                  className="rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                  className="cp-action rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm text-[#6B6F7B] hover:bg-[#F5F6F8]"
                 >
                   Удалить
                 </button>
