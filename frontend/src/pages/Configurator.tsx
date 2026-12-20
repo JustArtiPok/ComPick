@@ -538,7 +538,7 @@ export default function Configurator() {
             id="memory-capacity"
             value={memoryCapacityGb ?? ''}
             onChange={(event) => setMemoryCapacityGb(event.target.value ? Number(event.target.value) : null)}
-            className="mt-2 min-h-11 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2 text-sm outline-none focus:border-[#2E44D6] max-[359px]:px-1 max-[359px]:text-[13px] sm:w-80"
+            className="mt-2 min-h-11 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2 text-sm outline-none focus:border-[#2E44D6] max-[359px]:px-1 max-[359px]:text-[13px] sm:w-[17rem]"
           >
             <option value="">Любой — подобрать под бюджет</option>
             {[8, 16, 32, 64, 96, 128, 192].map((capacity) => (
