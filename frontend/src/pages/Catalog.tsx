@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
 import { formatPrice, specLine } from '@/lib/labels'
 import { COMPONENT_GUIDES } from '@/lib/componentGuides'
@@ -41,9 +41,15 @@ function CatalogSkeleton() {
 const inputClass = 'min-h-11 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2 text-sm outline-none focus:border-[#2E44D6]'
 
 export default function Catalog() {
+  const { state, key } = useLocation()
+  const query = typeof state?.headerSearch === 'string' ? state.headerSearch : ''
+  return <CatalogContent key={query ? key : 'catalog'} initialQuery={query} />
+}
+
+function CatalogContent({ initialQuery }: { initialQuery: string }) {
   const navigate = useNavigate()
-  const [tab, setTab] = useState<Category>('processor')
-  const [q, setQ] = useState('')
+  const [tab, setTab] = useState<Category | undefined>(initialQuery ? undefined : 'processor')
+  const [q, setQ] = useState(initialQuery)
   const [brand, setBrand] = useState('')
   const [minPrice, setMinPrice] = useState('')
   const [maxPrice, setMaxPrice] = useState('')
@@ -133,7 +139,7 @@ export default function Catalog() {
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Каталог комплектующих</h1>
       <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]">
-        Фильтры работают по уже загруженной категории. Для памяти показываем цену одной планки; цена магазинного комплекта указана отдельно.
+        {tab ? 'Фильтры работают по уже загруженной категории.' : 'Поиск по всем категориям.'} Для памяти показываем цену одной планки; цена магазинного комплекта указана отдельно.
       </p>
 
       <div className="mt-6 grid min-w-0 gap-6 md:grid-cols-[220px_minmax(0,1fr)]">

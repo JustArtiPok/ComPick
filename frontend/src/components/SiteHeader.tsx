@@ -1,6 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Menu, Search, UserRound, X } from 'lucide-react'
-import { NavLink } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import ComponentImage from '@/components/ComponentImage'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { api } from '@/lib/api'
+import { formatPrice } from '@/lib/labels'
+import type { Component } from '@/types/api'
 import { useAuth } from '@/lib/auth'
 
 const NAV = [
@@ -9,7 +14,77 @@ const NAV = [
   { to: '/help', label: 'Справка' },
 ]
 
+function SearchSuggestions({ query }: { query: string }) {
+  const [items, setItems] = useState<Component[] | null>(null)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      api.listComponents({ q: query }, controller.signal)
+        .then(({ items }) => { if (!controller.signal.aborted) setItems(items.slice(0, 5)) })
+        .catch(() => { if (!controller.signal.aborted) setFailed(true) })
+    }, 250)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [query])
+
+  if (failed) return <p role="alert" className="mt-3 text-sm">Не удалось загрузить подсказки.</p>
+  if (!items || !items.length) {
+    return <p role="status" className="mt-3 text-sm">{items ? 'Ничего не найдено' : 'Ищем…'}</p>
+  }
+
+  return (
+    <ul className="mt-2">
+      {items.map((item) => (
+        <li key={item.id}>
+          <Link to={`/catalog/${item.id}`} className="flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-[#eeebf8] focus-visible:outline-[#6246d8]">
+            <ComponentImage src={item.image_url} alt="" category={item.category} className="size-11" />
+            <span className="min-w-0 break-words">
+              {item.name}
+              <span className="block text-xs text-[#5f6171]">
+                {item.category === 'memory' ? `${formatPrice(item.price_per_module)} за планку` : formatPrice(item.best_price)}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function SearchForm() {
+  const navigate = useNavigate()
+  const [value, setValue] = useState('')
+  const query = value.trim()
+
+  return (
+    <form role="search" onSubmit={(event) => {
+      event.preventDefault()
+      if (query) navigate('/catalog', { state: { headerSearch: query } })
+    }}>
+      <div className="flex gap-2">
+        <input
+          type="search"
+          aria-label="Название комплектующего"
+          placeholder="Например, RTX 4060"
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          className="min-w-0 flex-1 rounded-lg border border-[#e9e7f1] px-3 outline-none focus:border-[#6246d8] sm:text-sm"
+        />
+        <button type="submit" disabled={!query} className="min-h-11 rounded-lg bg-[#6246d8] px-3 text-sm text-white disabled:opacity-50">
+          Найти
+        </button>
+      </div>
+      {query && <SearchSuggestions key={query} query={query} />}
+    </form>
+  )
+}
+
 export default function SiteHeader() {
+  const location = useLocation()
   const { user } = useAuth()
   const [open, setOpen] = useState(false)
 
@@ -42,14 +117,23 @@ export default function SiteHeader() {
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
-          <NavLink
-            to="/catalog"
-            aria-label="Поиск по каталогу"
-            title="Поиск по каталогу"
-            className="flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
-          >
-            <Search size={19} aria-hidden />
-          </NavLink>
+          <Popover key={location.key} onOpenChange={(show) => { if (show) setOpen(false) }}>
+            <PopoverTrigger
+              aria-label="Поиск по каталогу"
+              title="Поиск по каталогу"
+              className="flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
+            >
+              <Search size={19} aria-hidden />
+            </PopoverTrigger>
+            <PopoverContent
+              aria-label="Поиск по каталогу"
+              align="end"
+              collisionPadding={12}
+              className="max-h-[var(--radix-popover-content-available-height)] w-[min(26rem,calc(100vw-24px))] overflow-y-auto rounded-xl border-[#e9e7f1] bg-white p-3 text-[#17192a]"
+            >
+              <SearchForm />
+            </PopoverContent>
+          </Popover>
           <NavLink
             to={user ? '/account' : '/login'}
             aria-label={user ? `Личный кабинет: ${user.email}` : 'Войти в личный кабинет'}
