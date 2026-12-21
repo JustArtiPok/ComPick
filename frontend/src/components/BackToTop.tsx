@@ -23,7 +23,7 @@ export default function BackToTop({ headingRef }: { headingRef: RefObject<HTMLHe
         onClick={scrollToTop}
         aria-label="Наверх"
         title="Наверх"
-        className="cp-action flex size-12 items-center justify-center gap-2 rounded-full bg-[#6246d8] text-sm font-semibold text-white shadow-lg ring-1 ring-white/80 hover:bg-[#5438c5] xl:w-auto xl:px-4"
+        className="cp-action flex size-12 items-center justify-center gap-2 rounded-full bg-[#6246d8] text-sm font-semibold text-white shadow-lg ring-1 ring-white/80 dark:ring-[#8f78f0] hover:bg-[#5438c5] xl:w-auto xl:px-4"
       >
         <ArrowUp className="size-5" aria-hidden="true" />
         <span className="hidden xl:inline">Наверх</span>

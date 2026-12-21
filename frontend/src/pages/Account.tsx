@@ -42,35 +42,35 @@ export default function Account() {
     <main className="mx-auto max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Личный кабинет</h1>
-          <p className="mt-1 text-sm text-[#6B6F7B]">{user.email}</p>
+          <h1 className="text-3xl font-bold tracking-tight text-foreground">Личный кабинет</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{user.email}</p>
         </div>
         <button
           type="button"
           onClick={() => { void logout().then(() => navigate('/')) }}
-          className="cp-action rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]"
+          className="cp-action rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted"
         >
           Выйти
         </button>
       </div>
 
       {notice && (
-        <p role="status" className="mt-4 rounded-lg bg-[#E7F6EC] px-3 py-2 text-sm text-[#1E8E4B]">
+        <p role="status" className="mt-4 rounded-lg bg-positive-tint px-3 py-2 text-sm text-positive">
           {notice}
         </p>
       )}
 
-      <h2 className="mt-8 text-lg font-semibold text-[#16181D]">Мои сборки</h2>
+      <h2 className="mt-8 text-lg font-semibold text-foreground">Мои сборки</h2>
       {failed ? (
         <LoadingError message="Не удалось загрузить сохранённые сборки." retry={retry} />
       ) : !builds ? (
         <BuildCardsSkeleton saved />
       ) : builds.length === 0 ? (
-        <div className="mt-4 rounded-2xl border border-dashed border-[#E8E9EE] p-8 text-center">
-          <p className="text-sm text-[#6B6F7B]">Пока пусто. Соберите ПК и нажмите «Сохранить».</p>
+        <div className="mt-4 rounded-2xl border border-dashed border-border p-8 text-center">
+          <p className="text-sm text-muted-foreground">Пока пусто. Соберите ПК и нажмите «Сохранить».</p>
           <Link
             to="/configurator"
-            className="cp-action mt-4 inline-block rounded-xl bg-[#2E44D6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2539B8]"
+            className="cp-action mt-4 inline-block rounded-xl bg-action px-5 py-2.5 text-sm font-semibold text-white hover:bg-action-hover"
           >
             Открыть конфигуратор
           </Link>
@@ -78,27 +78,27 @@ export default function Account() {
       ) : (
         <ul className="cp-loaded mt-4 grid gap-4 md:grid-cols-2">
           {builds.map((b) => (
-            <li key={b.id} onPointerMove={moveCardLight} className="cp-card rounded-2xl border border-[#E8E9EE] bg-white p-5">
+            <li key={b.id} onPointerMove={moveCardLight} className="cp-card rounded-2xl border border-border bg-card p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold text-[#16181D]">{b.name}</p>
-                  <p className="mt-0.5 text-xs text-[#6B6F7B]">
+                  <p className="truncate text-base font-semibold text-foreground">{b.name}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     {b.created_at ? new Date(b.created_at).toLocaleDateString('ru-RU') : ''}
                     {' · '}{b.items.length} шт.
                   </p>
                 </div>
-                <span className="shrink-0 text-lg font-bold text-[#16181D]">
+                <span className="shrink-0 text-lg font-bold text-foreground">
                   {formatPrice(b.total_price)}
                 </span>
               </div>
-              <ul className="mt-3 space-y-1 text-xs text-[#6B6F7B]">
+              <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
                 {b.items.map((c) => (
                   <li key={c.id} className="flex justify-between gap-3">
                     <span>
                       {CATEGORY_LABEL[c.category]}
                       {(c.selected_quantity ?? 1) > 1 && ` · ${c.selected_quantity} ${c.category === 'memory' ? 'план.' : 'шт.'}`}
                     </span>
-                    <span className="truncate text-[#16181D]">{c.name}</span>
+                    <span className="truncate text-foreground">{c.name}</span>
                   </li>
                 ))}
               </ul>
@@ -106,14 +106,14 @@ export default function Account() {
                 <button
                   type="button"
                   onClick={() => openInConfigurator(b)}
-                  className="cp-action flex-1 rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8]"
+                  className="cp-action flex-1 rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white hover:bg-action-hover"
                 >
                   Открыть
                 </button>
                 <button
                   type="button"
                   onClick={() => handleDelete(b.id)}
-                  className="cp-action rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                  className="cp-action rounded-lg border border-border px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
                 >
                   Удалить
                 </button>

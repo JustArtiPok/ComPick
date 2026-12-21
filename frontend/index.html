@@ -3,6 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Устанавливаем тему до первой отрисовки страницы. -->
+    <meta name="theme-color" content="#fbfaff" />
+    <script>
+      (() => {
+        let saved
+        try { saved = localStorage.getItem('compick.theme') } catch { /* Хранилище недоступно. */ }
+        const dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.classList.toggle('dark', dark)
+        if (dark) document.querySelector('meta[name="theme-color"]').content = '#141621'
+      })()
+    </script>
     <title>ComPick — конфигуратор ПК</title>
 
     <!-- Yandex.Metrika counter -->

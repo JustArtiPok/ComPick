@@ -14,7 +14,7 @@ import Account from '@/pages/Account'
 
 export default function App() {
   return (
-    <div className="min-h-dvh bg-white">
+    <div className="min-h-dvh bg-background">
       <MetrikaTracker />
       <SiteHeader />
       <Routes>

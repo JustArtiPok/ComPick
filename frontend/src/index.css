@@ -40,8 +40,32 @@
   }
 
   :root {
+    color-scheme: light;
+    --cp-brand: #6246d8;
+    --cp-brand-tint: #eeebf8;
+    --cp-control: #5f6171;
+    --cp-subtle: #9AA0AB;
+    --cp-action: #2E44D6;
+    --cp-action-hover: #2539B8;
+    --cp-link: #2E44D6;
+    --cp-link-strong: #2539B8;
+    --cp-selected: #EEF0FF;
+    --cp-active: #16181D;
+    --cp-divider: #F0F1F4;
+    --cp-inset: #FAFAFC;
+    --cp-positive: #1E8E4B;
+    --cp-positive-tint: #E7F6EC;
+    --cp-caution: #B26A00;
+    --cp-caution-tint: #FFF6E5;
+    --cp-negative: #B3261E;
+    --cp-negative-tint: #FDECEA;
+    --cp-row-hover: #faf9ff;
+    --cp-nav-hover: #f0edff;
+    --cp-nav-text: #5438c5;
+    --cp-skeleton: #e8eaf1;
+    --cp-shimmer: #f7f8fc;
     --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --foreground: 223 13.73% 10%;
     --card: 0 0% 100%;
     --card-foreground: 240 10% 3.9%;
     --popover: 0 0% 100%;
@@ -50,13 +74,13 @@
     --primary-foreground: 0 0% 98%;
     --secondary: 240 4.8% 95.9%;
     --secondary-foreground: 240 5.9% 10%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted: 220 17.65% 96.67%;
+    --muted-foreground: 225 6.96% 45.1%;
     --accent: 240 4.8% 95.9%;
     --accent-foreground: 240 5.9% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 5.9% 90%;
+    --border: 230 15% 92.16%;
     --input: 240 5.9% 90%;
     --ring: 240 5.9% 10%;
     --radius: 0.625rem;
@@ -71,25 +95,50 @@
   }
 
   .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 240 10% 3.9%;
+    color-scheme: dark;
+    --cp-brand: #b9a9ff;
+    --cp-brand-tint: #312b4c;
+    --cp-control: #c4c7da;
+    --cp-subtle: #a1a8c0;
+    --cp-action: #5652d6;
+    --cp-action-hover: #4843c1;
+    --cp-link: #a8b7ff;
+    --cp-link-strong: #cad2ff;
+    --cp-selected: #2a3357;
+    --cp-active: #5e49c5;
+    --cp-divider: #303547;
+    --cp-inset: #141824;
+    --cp-positive: #75e2ad;
+    --cp-positive-tint: #15392f;
+    --cp-caution: #ffca78;
+    --cp-caution-tint: #412f19;
+    --cp-negative: #ff999e;
+    --cp-negative-tint: #45232f;
+    --cp-feature-hover: #7365ae;
+    --cp-row-hover: #25283b;
+    --cp-nav-hover: #342d51;
+    --cp-nav-text: #d6cbff;
+    --cp-skeleton: #292e40;
+    --cp-shimmer: #41475f;
+    --background: 228 28% 8%;
+    --foreground: 228 42% 96%;
+    --card: 229 23% 13%;
     --card-foreground: 0 0% 98%;
-    --popover: 240 10% 3.9%;
+    --popover: 229 23% 15%;
     --popover-foreground: 0 0% 98%;
     --primary: 0 0% 98%;
     --primary-foreground: 240 5.9% 10%;
     --secondary: 240 3.7% 15.9%;
     --secondary-foreground: 0 0% 98%;
-    --muted: 240 3.7% 15.9%;
-    --muted-foreground: 240 5% 64.9%;
+    --muted: 229 21% 20%;
+    --muted-foreground: 227 24% 76%;
     --accent: 240 3.7% 15.9%;
     --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
-    --border: 240 3.7% 15.9%;
-    --input: 240 3.7% 15.9%;
-    --ring: 240 4.9% 83.9%;
+    --border: 228 19% 25%;
+    --input: 228 18% 36%;
+    --ring: 254 100% 83%;
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
@@ -110,6 +159,46 @@
   }
 }
 
+html.dark {
+  background: hsl(var(--background));
+}
+
+.dark :where(input:not([type="range"]), select, textarea) {
+  color: hsl(var(--foreground));
+  background-color: var(--cp-inset);
+  border-color: hsl(var(--input));
+}
+
+.dark :where(input, textarea)::placeholder {
+  color: var(--cp-subtle);
+}
+
+.dark :where(input, select, textarea):focus {
+  border-color: var(--cp-brand);
+}
+
+.dark ::selection {
+  color: white;
+  background: #554394;
+}
+
+.cp-hero-glow {
+  background:
+    radial-gradient(circle at 86% 14%, rgba(183,168,250,.30), transparent 31%),
+    radial-gradient(circle at 60% 75%, rgba(200,190,250,.25), transparent 35%),
+    radial-gradient(circle at 4% 70%, rgba(229,225,251,.65), transparent 32%);
+}
+
+.dark .cp-hero-glow {
+  background:
+    radial-gradient(ellipse at 75% 38%, rgb(101 75 207 / 28%), transparent 48%),
+    radial-gradient(ellipse at 15% 70%, rgb(71 77 163 / 13%), transparent 46%);
+}
+
+@media (max-width: 359px) {
+  header .cp-icon { width: 2.5rem; }
+}
+
 /* Навигация: линия активного раздела остаётся видимой после ухода курсора. */
 .cp-tab {
   position: relative;
@@ -121,7 +210,7 @@
   inset: auto 0 -2px;
   height: 2px;
   border-radius: 2px;
-  background: #6246d8;
+  background: var(--cp-brand);
   transform: scaleX(0);
   transition: transform 200ms ease-out;
 }
@@ -146,7 +235,7 @@ main :is(input:not([type="range"]), select), .cp-search input {
 }
 
 :is(.cp-action, .cp-model, .cp-category, .cp-link, main summary):focus-visible {
-  outline: 2px solid #6246d8;
+  outline: 2px solid var(--cp-brand);
   outline-offset: 2px;
 }
 
@@ -156,7 +245,7 @@ main :is(input:not([type="range"]), select), .cp-search input {
 
 @media (hover: hover) and (pointer: fine) {
   .cp-tab:hover, .cp-model:hover, .cp-model:hover > span:first-child, .cp-link:hover, main summary:hover {
-    color: #6246d8;
+    color: var(--cp-brand);
   }
 
   .cp-tab:hover::after {
@@ -185,12 +274,12 @@ main :is(input:not([type="range"]), select), .cp-search input {
   }
 
   .cp-category:not([aria-pressed="true"]):hover, .cp-menu-link:hover, .cp-suggestion:hover {
-    color: #5438c5;
-    background-color: #f0edff;
+    color: var(--cp-nav-text);
+    background-color: var(--cp-nav-hover);
   }
 
   .cp-row:hover {
-    background-color: #faf9ff;
+    background-color: var(--cp-row-hover);
   }
 
   main :is(input:not([type="range"]), select):enabled:hover:not(:focus), .cp-search input:hover:not(:focus) {
@@ -199,7 +288,7 @@ main :is(input:not([type="range"]), select), .cp-search input {
   }
 
   .cp-feature:hover, .cp-info:hover {
-    border-color: #d3cbf7;
+    border-color: var(--cp-feature-hover, #d3cbf7);
     box-shadow: 0 6px 20px rgb(60 45 120 / 7%);
   }
 
@@ -268,12 +357,12 @@ main :is(input:not([type="range"]), select), .cp-search input {
 
 /* Каркас повторяет геометрию данных. Анимация не задерживает вывод ответа. */
 .cp-skeleton {
-  background-color: #e8eaf1;
+  background-color: var(--cp-skeleton);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .cp-skeleton {
-    background-image: linear-gradient(105deg, transparent 30%, #f7f8fc 50%, transparent 70%);
+    background-image: linear-gradient(105deg, transparent 30%, var(--cp-shimmer) 50%, transparent 70%);
     background-size: 230% 100%;
     animation: cp-shimmer 1.35s ease-in-out infinite;
   }

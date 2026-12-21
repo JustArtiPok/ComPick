@@ -24,5 +24,5 @@ const ICONS = {
 /** Маленькая иконка категории комплектующего — для строк конфигуратора */
 export default function CategoryIcon({ category, size = 16 }: { category: Category; size?: number }) {
   const Icon = ICONS[category] ?? Box
-  return <Icon size={size} className="shrink-0 text-[#6B6F7B]" aria-hidden />
+  return <Icon size={size} className="shrink-0 text-muted-foreground" aria-hidden />
 }

@@ -25,9 +25,9 @@ type Notice = {
 }
 
 const noticeColors = {
-  success: 'bg-[#E7F6EC] text-[#1E8E4B]',
-  warning: 'bg-[#FFF6E5] text-[#8A5200]',
-  error: 'bg-[#FDECEA] text-[#B3261E]',
+  success: 'bg-positive-tint text-positive',
+  warning: 'bg-caution-tint text-[#8A5200] dark:text-caution',
+  error: 'bg-negative-tint text-negative',
 }
 
 function BuildNotice({ notice }: { notice: Notice }) {
@@ -355,11 +355,11 @@ export default function Configurator() {
   if (fatal) {
     return (
       <main className="mx-auto w-full max-w-6xl px-4 py-16">
-        <p role="alert" className="rounded-xl bg-[#FDECEA] px-4 py-3 text-sm text-[#B3261E]">{fatal}</p>
+        <p role="alert" className="rounded-xl bg-negative-tint px-4 py-3 text-sm text-negative">{fatal}</p>
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="cp-action mt-4 min-h-11 rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm hover:bg-[#F5F6F8]"
+          className="cp-action mt-4 min-h-11 rounded-lg border border-border px-4 py-2 text-sm hover:bg-muted"
         >
           Повторить загрузку
         </button>
@@ -389,19 +389,19 @@ export default function Configurator() {
     return (
       <div className="space-y-3">
         {storages.length === 0 && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
-            <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-3 sm:gap-4">
+            <span className="flex w-full items-center gap-2 text-xs text-muted-foreground sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-semibold text-[#16181D]">Не выбрано</span>
-              <span className="block text-xs text-[#6B6F7B]">SSD (M.2/SATA) и HDD можно совмещать</span>
+              <span className="block text-sm font-semibold text-foreground">Не выбрано</span>
+              <span className="block text-xs text-muted-foreground">SSD (M.2/SATA) и HDD можно совмещать</span>
             </span>
-            <span className="shrink-0 rounded-full bg-[#F5F6F8] px-2.5 py-1 text-xs font-medium text-[#6B6F7B]">
+            <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
               Не выбрано
             </span>
             <button
               type="button"
               onClick={() => navigate('/configurator/replace/storage')}
-              className="cp-action shrink-0 rounded-lg bg-[#2E44D6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
+              className="cp-action shrink-0 rounded-lg bg-action px-4 py-2 text-xs font-semibold text-white hover:bg-action-hover"
             >
               Выбрать
             </button>
@@ -409,17 +409,17 @@ export default function Configurator() {
         )}
         {storages.map((s) => (
           <div key={s.component.id}>
-            <div onPointerMove={moveCardLight} className="cp-card flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
-              <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
+            <div onPointerMove={moveCardLight} className="cp-card flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:gap-4">
+              <span className="flex w-full items-center gap-2 text-xs text-muted-foreground sm:w-28 sm:shrink-0"><CategoryIcon category="storage" />{CATEGORY_LABEL.storage}</span>
               <ComponentImage src={s.component.image_url} alt={s.component.name} category="storage" className="h-16 w-16" />
               <button type="button" onClick={() => showPrices(s.component.id)} className="cp-model min-w-0 flex-1 basis-44 text-left">
-                <span className="block break-words text-sm font-semibold text-[#16181D]">{s.component.name}</span>
-                <span className="block text-xs leading-5 text-[#6B6F7B]">{specLine(s.component)}</span>
-                {(s.quantity ?? 1) > 1 && <span className="block text-xs font-medium text-[#2E44D6]">Количество: {s.quantity}</span>}
+                <span className="block break-words text-sm font-semibold text-foreground">{s.component.name}</span>
+                <span className="block text-xs leading-5 text-muted-foreground">{specLine(s.component)}</span>
+                {(s.quantity ?? 1) > 1 && <span className="block text-xs font-medium text-link">Количество: {s.quantity}</span>}
               </button>
               <span className="w-full text-left sm:w-28 sm:shrink-0 sm:text-right">
-                <span className="block text-sm font-semibold text-[#16181D]">{formatPrice(s.price)}</span>
-                <span className="block text-xs text-[#6B6F7B]">
+                <span className="block text-sm font-semibold text-foreground">{formatPrice(s.price)}</span>
+                <span className="block text-xs text-muted-foreground">
                   {(s.quantity ?? 1) > 1 ? `${s.quantity} × ${formatPrice(s.unit_price)}` : s.component.price_source ? `в ${s.component.price_source.store}` : ''}
                 </span>
               </span>
@@ -429,7 +429,7 @@ export default function Configurator() {
                   onClick={() => attemptAdd('storage', s.component.id)}
                   aria-label={`Добавить ещё один накопитель: ${s.component.name}`}
                   title="Добавить такой же накопитель"
-                  className="cp-action min-h-11 min-w-11 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
+                  className="cp-action min-h-11 min-w-11 rounded-lg border border-link px-2.5 py-1.5 text-sm font-semibold text-link hover:bg-muted"
                 >+</button>
                 <button
                   type="button"
@@ -437,22 +437,22 @@ export default function Configurator() {
                   onClick={() => setLockedComponentIds((ids) => ids.includes(s.component.id)
                     ? ids.filter((id) => id !== s.component.id)
                     : [...ids, s.component.id])}
-                  className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${lockedComponentIds.includes(s.component.id) ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]' : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'}`}
+                  className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${lockedComponentIds.includes(s.component.id) ? 'border-link bg-selected text-link-strong' : 'border-border text-foreground hover:bg-muted'}`}
                 >{lockedComponentIds.includes(s.component.id) ? 'Закреплено' : 'Закрепить'}</button>
                 <button
                   type="button"
                   onClick={() => handleRemoveStorage(s.component.id)}
                   aria-label={`Убрать: ${s.component.name}`}
-                  className="cp-action min-h-11 min-w-11 rounded-lg border border-[#E8E9EE] px-2 py-2 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                  className="cp-action min-h-11 min-w-11 rounded-lg border border-border px-2 py-2 text-xs text-muted-foreground hover:bg-muted"
                 >✕</button>
               </span>
             </div>
-            <details className="mx-2 border-x border-b border-[#E8E9EE] bg-[#FAFAFC] px-4 py-2">
-              <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-[#2539B8]">Зачем нужен накопитель · на чём можно сэкономить</summary>
-              <div className="max-w-[75ch] space-y-2 pb-3 text-sm leading-6 text-[#6B6F7B]">
+            <details className="mx-2 border-x border-b border-border bg-inset px-4 py-2">
+              <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-link-strong">Зачем нужен накопитель · на чём можно сэкономить</summary>
+              <div className="max-w-[75ch] space-y-2 pb-3 text-sm leading-6 text-muted-foreground">
                 <p>{COMPONENT_GUIDES.storage.purpose}</p>
-                <p><span className="font-medium text-[#16181D]">Как сэкономить: </span>{COMPONENT_GUIDES.storage.saving}</p>
-                <p><span className="font-medium text-[#16181D]">Важно: </span>{COMPONENT_GUIDES.storage.caution}</p>
+                <p><span className="font-medium text-foreground">Как сэкономить: </span>{COMPONENT_GUIDES.storage.saving}</p>
+                <p><span className="font-medium text-foreground">Важно: </span>{COMPONENT_GUIDES.storage.caution}</p>
               </div>
             </details>
           </div>
@@ -461,7 +461,7 @@ export default function Configurator() {
           <button
             type="button"
             onClick={() => navigate('/configurator/replace/storage')}
-            className="cp-action w-full rounded-xl border border-dashed border-[#E8E9EE] px-4 py-2.5 text-sm font-medium text-[#2E44D6] hover:bg-[#F5F6F8]"
+            className="cp-action w-full rounded-xl border border-dashed border-border px-4 py-2.5 text-sm font-medium text-link hover:bg-muted"
           >
             + Добавить накопитель
           </button>
@@ -474,17 +474,17 @@ export default function Configurator() {
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-[#16181D] focus:outline-none">
+          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-foreground focus:outline-none">
             Моя сборка
           </h1>
-          <p className="mt-1 text-sm text-[#6B6F7B]">Настройте назначение и бюджет, затем выберите комплектующие</p>
+          <p className="mt-1 text-sm text-muted-foreground">Настройте назначение и бюджет, затем выберите комплектующие</p>
         </div>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={openSaveDialog}
             disabled={saving || isRecommending}
-            className="cp-action disabled:opacity-60 rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8] focus-visible:outline-2 focus-visible:outline-[#2E44D6]"
+            className="cp-action disabled:opacity-60 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-link"
           >
             {saving ? 'Сохраняем…' : user ? 'Сохранить' : 'Войти и сохранить'}
           </button>
@@ -492,17 +492,17 @@ export default function Configurator() {
             type="button"
             disabled={isRecommending}
             onClick={() => setOrderOpen(true)}
-            className="cp-action rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2E44D6]"
+            className="cp-action rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white hover:bg-action-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link"
           >
             Список для заказа
           </button>
         </div>
       </div>
 
-      <section className="mt-5 grid gap-5 rounded-xl border border-[#E8E9EE] bg-white p-4 lg:grid-cols-[1.2fr_1.6fr]">
-        <fieldset className="min-w-0 text-sm font-medium text-[#16181D]">
+      <section className="mt-5 grid gap-5 rounded-xl border border-border bg-card p-4 lg:grid-cols-[1.2fr_1.6fr]">
+        <fieldset className="min-w-0 text-sm font-medium text-foreground">
           <legend>Для чего нужен ПК</legend>
-          <p className="mt-1 text-xs font-normal leading-5 text-[#6B6F7B]">
+          <p className="mt-1 text-xs font-normal leading-5 text-muted-foreground">
             Можно выбрать несколько назначений — подбор учтёт приоритеты каждого.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -521,10 +521,10 @@ export default function Configurator() {
                       return [...current, profile.name]
                     })
                   }}
-                  className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#2E44D6] ${
+                  className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-link ${
                     selected
-                      ? 'border-[#2E44D6] bg-[#EEF0FF] font-semibold text-[#2539B8]'
-                      : 'border-[#E8E9EE] bg-white text-[#16181D] hover:bg-[#F5F6F8]'
+                      ? 'border-link bg-selected font-semibold text-link-strong'
+                      : 'border-border bg-card text-foreground hover:bg-muted'
                   }`}
                 >
                   {capitalize(profile.name)}
@@ -534,7 +534,7 @@ export default function Configurator() {
           </div>
         </fieldset>
         <div className="min-w-0">
-          <label htmlFor="build-budget" className="text-sm font-medium text-[#16181D]">Бюджет сборки</label>
+          <label htmlFor="build-budget" className="text-sm font-medium text-foreground">Бюджет сборки</label>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <input
               id="build-budget"
@@ -544,7 +544,7 @@ export default function Configurator() {
               step={1000}
               value={Math.min(300_000, Math.max(30_000, budget))}
               onChange={(e) => setBudget(Number(e.target.value))}
-              className="min-h-11 w-full min-w-0 flex-1 accent-[#2E44D6] sm:w-auto"
+              className="min-h-11 w-full min-w-0 flex-1 accent-link sm:w-auto"
             />
             <div className="flex items-center gap-2">
               <input
@@ -555,16 +555,16 @@ export default function Configurator() {
                 step={1000}
                 onChange={(e) => setBudget(Number(e.target.value))}
                 aria-label="Бюджет в рублях"
-                className="min-h-11 w-28 rounded-lg border border-[#E8E9EE] px-2.5 py-2 text-right text-sm outline-none focus:border-[#2E44D6]"
+                className="min-h-11 w-28 rounded-lg border border-border px-2.5 py-2 text-right text-sm outline-none focus:border-link"
               />
-              <span className="text-sm text-[#6B6F7B]">₽</span>
+              <span className="text-sm text-muted-foreground">₽</span>
             </div>
           </div>
-          <div className="mt-1 flex justify-between text-xs text-[#9AA0AB]"><span>30 000 ₽</span><span>300 000 ₽</span></div>
-          <p role="status" className="mt-2 min-h-5 text-xs text-[#2E44D6]" aria-live="polite">
+          <div className="mt-1 flex justify-between text-xs text-subtle"><span>30 000 ₽</span><span>300 000 ₽</span></div>
+          <p role="status" className="mt-2 min-h-5 text-xs text-link" aria-live="polite">
             {isRecommending ? 'Подбираем совместимую сборку…' : 'Сборка обновляется при изменении параметров.'}
           </p>
-          <label htmlFor="memory-capacity" className="mt-2 block text-sm font-medium text-[#16181D]">
+          <label htmlFor="memory-capacity" className="mt-2 block text-sm font-medium text-foreground">
             Желаемый объём ОЗУ
           </label>
           <div className="relative mt-2 w-full sm:w-[17rem]">
@@ -572,7 +572,7 @@ export default function Configurator() {
               id="memory-capacity"
               value={memoryCapacityGb ?? ''}
               onChange={(event) => setMemoryCapacityGb(event.target.value ? Number(event.target.value) : null)}
-              className="block min-h-11 w-full appearance-none rounded-lg border border-[#E8E9EE] bg-white px-5 py-2 text-center text-sm [text-align-last:center] outline-none focus:border-[#2E44D6] max-[359px]:text-[13px] forced-colors:appearance-auto"
+              className="block min-h-11 w-full appearance-none rounded-lg border border-border bg-card px-5 py-2 text-center text-sm [text-align-last:center] outline-none focus:border-link max-[359px]:text-[13px] forced-colors:appearance-auto"
             >
               <option value="">Любой — подобрать под бюджет</option>
               {[8, 16, 32, 64, 96, 128, 192].map((capacity) => (
@@ -582,20 +582,20 @@ export default function Configurator() {
             <ChevronDown
               aria-hidden="true"
               size={16}
-              className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-[#16181D] forced-colors:hidden"
+              className="pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 text-foreground forced-colors:hidden"
             />
           </div>
-          <p className="mt-1 text-xs leading-5 text-[#6B6F7B]">
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
             Подберём количество планок с учётом слотов и лимита материнской платы.
           </p>
         </div>
       </section>
 
-      <details className="mt-4 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3" open>
-        <summary className="min-h-11 cursor-pointer text-sm font-semibold text-[#16181D]">Почему такая сборка</summary>
-        <p className="max-w-[75ch] pb-2 text-sm leading-6 text-[#6B6F7B]">{budgetExplanation(purposes)}</p>
+      <details className="mt-4 rounded-xl border border-border bg-card px-4 py-3" open>
+        <summary className="min-h-11 cursor-pointer text-sm font-semibold text-foreground">Почему такая сборка</summary>
+        <p className="max-w-[75ch] pb-2 text-sm leading-6 text-muted-foreground">{budgetExplanation(purposes)}</p>
         {lockedComponentIds.length > 0 && (
-          <p className="pb-2 text-sm leading-6 text-[#2539B8]">
+          <p className="pb-2 text-sm leading-6 text-link-strong">
             Закреплено деталей: {lockedComponentIds.length}. Автоподбор сохранит их и изменит остальные компоненты.
           </p>
         )}
@@ -621,8 +621,8 @@ export default function Configurator() {
             const hasNotice = rowWarnings.length > 0
             return (
               <div key={cat}>
-                <div onPointerMove={moveCardLight} className="cp-card flex flex-wrap items-center gap-3 rounded-xl border border-[#E8E9EE] bg-white px-4 py-3 sm:gap-4">
-                  <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category={cat} />{CATEGORY_LABEL[cat]}</span>
+                <div onPointerMove={moveCardLight} className="cp-card flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:gap-4">
+                  <span className="flex w-full items-center gap-2 text-xs text-muted-foreground sm:w-28 sm:shrink-0"><CategoryIcon category={cat} />{CATEGORY_LABEL[cat]}</span>
                   {item ? (
                     <>
                       <ComponentImage
@@ -636,32 +636,32 @@ export default function Configurator() {
                         onClick={() => showPrices(item.component.id)}
                         className="cp-model min-w-0 flex-1 basis-48 text-left"
                       >
-                        <span className="block break-words text-sm font-semibold text-[#16181D]">
+                        <span className="block break-words text-sm font-semibold text-foreground">
                           {item.component.name}
                         </span>
-                        <span className="block text-xs leading-5 text-[#6B6F7B]">{specLine(item.component)}</span>
+                        <span className="block text-xs leading-5 text-muted-foreground">{specLine(item.component)}</span>
                         {cat === 'memory' && (
-                          <span className="block text-xs font-medium text-[#2E44D6]">
+                          <span className="block text-xs font-medium text-link">
                             Выбрано планок: {item.quantity ?? item.component.modules_count ?? 1}
                           </span>
                         )}
                       </button>
                       {isUnknown ? (
-                        <span className="shrink-0 rounded-full bg-[#FFF6E5] px-2.5 py-1 text-xs font-medium text-[#B26A00]">
+                        <span className="shrink-0 rounded-full bg-caution-tint px-2.5 py-1 text-xs font-medium text-caution">
                           Не подтверждается
                         </span>
                       ) : (
-                        <span className="shrink-0 rounded-full bg-[#E7F6EC] px-2.5 py-1 text-xs font-medium text-[#1E8E4B]">
+                        <span className="shrink-0 rounded-full bg-positive-tint px-2.5 py-1 text-xs font-medium text-positive">
                           Подходит
                         </span>
                       )}
                       <span className="w-full text-left sm:w-28 sm:shrink-0 sm:text-right">
                         {item.price != null ? (
                           <>
-                            <span className="block text-sm font-semibold text-[#16181D]">
+                            <span className="block text-sm font-semibold text-foreground">
                               {formatPrice(item.price)}
                             </span>
-                            <span className="block text-xs text-[#6B6F7B]">
+                            <span className="block text-xs text-muted-foreground">
                               {cat === 'memory'
                                 ? `${item.quantity ?? item.component.modules_count ?? 1} × ${formatPrice(item.unit_price)}`
                                 : item.component.price_source ? `в ${item.component.price_source.store}` : ''}
@@ -669,10 +669,10 @@ export default function Configurator() {
                           </>
                         ) : (
                           <>
-                            <span className="block rounded-full bg-[#F5F6F8] px-2 py-0.5 text-center text-xs font-medium text-[#6B6F7B]">
+                            <span className="block rounded-full bg-muted px-2 py-0.5 text-center text-xs font-medium text-muted-foreground">
                               Цена не определена
                             </span>
-                            <span className="block text-xs text-[#9AA0AB]">не входит в итог</span>
+                            <span className="block text-xs text-subtle">не входит в итог</span>
                           </>
                         )}
                       </span>
@@ -683,7 +683,7 @@ export default function Configurator() {
                             onClick={() => attemptAdd('memory', item.component.id)}
                             aria-label={`Добавить ещё ${item.component.modules_count === 2 ? 'комплект из двух планок' : 'одну планку'} памяти`}
                             title={item.component.modules_count === 2 ? 'Добавить такой же комплект 2 шт.' : 'Добавить одну планку'}
-                            className="cp-action min-h-11 min-w-11 rounded-lg border border-[#2E44D6] px-2.5 py-1.5 text-sm font-semibold text-[#2E44D6] hover:bg-[#F5F6F8]"
+                            className="cp-action min-h-11 min-w-11 rounded-lg border border-link px-2.5 py-1.5 text-sm font-semibold text-link hover:bg-muted"
                           >
                             +
                           </button>
@@ -696,8 +696,8 @@ export default function Configurator() {
                             : [...ids, item.component.id])}
                           className={`cp-action min-h-11 rounded-lg border px-3 py-2 text-xs font-medium ${
                             lockedComponentIds.includes(item.component.id)
-                              ? 'border-[#2E44D6] bg-[#EEF0FF] text-[#2539B8]'
-                              : 'border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
+                              ? 'border-link bg-selected text-link-strong'
+                              : 'border-border text-foreground hover:bg-muted'
                           }`}
                         >
                           {lockedComponentIds.includes(item.component.id) ? 'Закреплено' : 'Закрепить'}
@@ -705,7 +705,7 @@ export default function Configurator() {
                         <button
                           type="button"
                           onClick={() => navigate(`/configurator/replace/${cat}`)}
-                          className="cp-action min-h-11 rounded-lg border border-[#E8E9EE] px-3 py-2 text-xs font-medium text-[#16181D] hover:bg-[#F5F6F8]"
+                          className="cp-action min-h-11 rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-muted"
                         >
                           Заменить
                         </button>
@@ -713,7 +713,7 @@ export default function Configurator() {
                           type="button"
                           onClick={() => handleRemove(cat)}
                           aria-label={`Убрать: ${CATEGORY_LABEL[cat]}`}
-                          className="cp-action min-h-11 min-w-11 rounded-lg border border-[#E8E9EE] px-2 py-2 text-xs text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                          className="cp-action min-h-11 min-w-11 rounded-lg border border-border px-2 py-2 text-xs text-muted-foreground hover:bg-muted"
                         >
                           ✕
                         </button>
@@ -722,16 +722,16 @@ export default function Configurator() {
                   ) : (
                     <>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-[#16181D]">Не выбрано</span>
-                        <span className="block text-xs text-[#6B6F7B]">{EMPTY_HINT[cat]}</span>
+                        <span className="block text-sm font-semibold text-foreground">Не выбрано</span>
+                        <span className="block text-xs text-muted-foreground">{EMPTY_HINT[cat]}</span>
                       </span>
-                      <span className="shrink-0 rounded-full bg-[#F5F6F8] px-2.5 py-1 text-xs font-medium text-[#6B6F7B]">
+                      <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
                         Не выбрано
                       </span>
                       <button
                         type="button"
                         onClick={() => navigate(`/configurator/replace/${cat}`)}
-                        className="cp-action min-h-11 shrink-0 rounded-lg bg-[#2E44D6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
+                        className="cp-action min-h-11 shrink-0 rounded-lg bg-action px-4 py-2 text-xs font-semibold text-white hover:bg-action-hover"
                       >
                         Выбрать
                       </button>
@@ -739,32 +739,32 @@ export default function Configurator() {
                   )}
                 </div>
 
-                <details className="mx-2 border-x border-b border-[#E8E9EE] bg-[#FAFAFC] px-4 py-2">
-                  <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-[#2539B8]">
+                <details className="mx-2 border-x border-b border-border bg-inset px-4 py-2">
+                  <summary className="min-h-11 cursor-pointer py-3 text-xs font-semibold text-link-strong">
                     Зачем нужна деталь · на чём можно сэкономить
                   </summary>
-                  <div className="max-w-[75ch] space-y-2 pb-3 text-sm leading-6 text-[#6B6F7B]">
+                  <div className="max-w-[75ch] space-y-2 pb-3 text-sm leading-6 text-muted-foreground">
                     <p>{COMPONENT_GUIDES[cat].purpose}</p>
-                    <p><span className="font-medium text-[#16181D]">Как сэкономить: </span>{COMPONENT_GUIDES[cat].saving}</p>
-                    <p><span className="font-medium text-[#16181D]">Важно: </span>{COMPONENT_GUIDES[cat].caution}</p>
+                    <p><span className="font-medium text-foreground">Как сэкономить: </span>{COMPONENT_GUIDES[cat].saving}</p>
+                    <p><span className="font-medium text-foreground">Важно: </span>{COMPONENT_GUIDES[cat].caution}</p>
                   </div>
                 </details>
 
                 {/* Предупреждения по сохранённой детали (BIOS, частота ОЗУ, запас БП) */}
                 {item && hasNotice && (
-                  <div className="mt-2 rounded-xl border border-[#F3E3B8] bg-[#FFFCF3] p-4">
-                    <p className="text-sm font-semibold text-[#B26A00]">
+                  <div className="mt-2 rounded-xl border border-[#F3E3B8] dark:border-[#77572f] bg-[#FFFCF3] dark:bg-caution-tint p-4">
+                    <p className="text-sm font-semibold text-caution">
                       {isUnknown ? 'Совместимость не подтверждается' : 'Есть замечания к детали'}
                     </p>
                     {rowWarnings.map((w, i) => (
-                      <p key={i} className="mt-1 text-sm leading-relaxed text-[#6B6F7B]">
+                      <p key={i} className="mt-1 text-sm leading-relaxed text-muted-foreground">
                         {w.reason} {w.action}
                       </p>
                     ))}
                     {WARNING_HINT[rowWarnings[0].code] && (
-                      <div className="mt-3 rounded-lg border border-[#F3E3B8] bg-white px-3 py-2">
-                        <p className="text-xs leading-relaxed text-[#6B6F7B]">
-                          <span className="font-semibold text-[#16181D]">
+                      <div className="mt-3 rounded-lg border border-[#F3E3B8] dark:border-[#77572f] bg-card px-3 py-2">
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          <span className="font-semibold text-foreground">
                             {WARNING_HINT[rowWarnings[0].code].title}.
                           </span>{' '}
                           {WARNING_HINT[rowWarnings[0].code].text}
@@ -776,24 +776,24 @@ export default function Configurator() {
                       onClick={() => alternatives[cat]
                         ? setAlternatives((prev) => ({ ...prev, [cat]: undefined }))
                         : probeAlternatives(build, cat, item.component.id)}
-                      className="cp-action mt-3 min-h-11 rounded-lg border border-[#B26A00] px-3 py-2 text-xs font-semibold text-[#8A5200] hover:bg-white"
+                      className="cp-action mt-3 min-h-11 rounded-lg border border-caution px-3 py-2 text-xs font-semibold text-[#8A5200] dark:text-caution hover:bg-card"
                     >
                       {alternatives[cat] ? 'Скрыть варианты замены' : 'Подобрать совместимую замену'}
                     </button>
                     {(alternatives[cat] ?? []).length > 0 && (
                       <div className="mt-3 grid gap-2 sm:grid-cols-2">
                         {alternatives[cat]!.map((alt) => (
-                          <div key={alt.component.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-[#E8E9EE] bg-white p-3">
+                          <div key={alt.component.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3">
                             <ComponentImage src={alt.component.image_url} alt={alt.component.name} category={cat} className="h-14 w-14" />
                             <div className="min-w-0 flex-1">
-                              <span className="block break-words text-sm font-medium text-[#16181D]">{alt.component.name}</span>
-                              <span className="block text-xs leading-5 text-[#6B6F7B]">{specLine(alt.component)}</span>
-                              <span className="block text-xs font-medium text-[#16181D]">{formatPrice(alt.price)}</span>
+                              <span className="block break-words text-sm font-medium text-foreground">{alt.component.name}</span>
+                              <span className="block text-xs leading-5 text-muted-foreground">{specLine(alt.component)}</span>
+                              <span className="block text-xs font-medium text-foreground">{formatPrice(alt.price)}</span>
                             </div>
                             <button
                               type="button"
                               onClick={() => attemptAdd(cat, alt.component.id)}
-                              className="cp-action min-h-11 rounded-lg bg-[#2E44D6] px-3 py-2 text-xs font-semibold text-white hover:bg-[#2539B8]"
+                              className="cp-action min-h-11 rounded-lg bg-action px-3 py-2 text-xs font-semibold text-white hover:bg-action-hover"
                             >Выбрать</button>
                           </div>
                         ))}
@@ -804,35 +804,35 @@ export default function Configurator() {
 
                 {/* Отклонённая деталь + объяснение + альтернативы */}
                 {bad && (
-                  <div className="mt-2 rounded-xl border border-[#F3C1BD] bg-[#FFF7F6] p-4">
+                  <div className="mt-2 rounded-xl border border-[#F3C1BD] dark:border-[#7b404c] bg-[#FFF7F6] dark:bg-negative-tint p-4">
                     <div className="flex items-center gap-4">
-                      <span className="flex w-full items-center gap-2 text-xs text-[#6B6F7B] sm:w-28 sm:shrink-0"><CategoryIcon category={cat} />{CATEGORY_LABEL[cat]}</span>
+                      <span className="flex w-full items-center gap-2 text-xs text-muted-foreground sm:w-28 sm:shrink-0"><CategoryIcon category={cat} />{CATEGORY_LABEL[cat]}</span>
                       <div className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-[#16181D]">
+                        <span className="block truncate text-sm font-semibold text-foreground">
                           {bad.component.name}
                         </span>
-                        <span className="block text-xs text-[#6B6F7B]">{specLine(bad.component)}</span>
+                        <span className="block text-xs text-muted-foreground">{specLine(bad.component)}</span>
                       </div>
-                      <span className="shrink-0 rounded-full bg-[#FDECEA] px-2.5 py-1 text-xs font-medium text-[#B3261E]">
+                      <span className="shrink-0 rounded-full bg-negative-tint px-2.5 py-1 text-xs font-medium text-negative">
                         Не подходит
                       </span>
-                      <span className="w-24 shrink-0 text-right text-sm font-semibold text-[#16181D]">
+                      <span className="w-24 shrink-0 text-right text-sm font-semibold text-foreground">
                         {formatPrice(bad.component.best_price)}
                       </span>
                     </div>
-                    <div className="mt-3 border-t border-[#F3C1BD] pt-3">
-                      <p className="text-sm font-semibold text-[#B3261E]">
+                    <div className="mt-3 border-t border-[#F3C1BD] dark:border-[#7b404c] pt-3">
+                      <p className="text-sm font-semibold text-negative">
                         {CATEGORY_LABEL[cat]} не подходит к сборке
                       </p>
                       {bad.warnings.map((w, i) => (
-                        <p key={i} className="mt-1 text-sm leading-relaxed text-[#6B6F7B]">
+                        <p key={i} className="mt-1 text-sm leading-relaxed text-muted-foreground">
                           {w.reason} {w.action}
                         </p>
                       ))}
                       {WARNING_HINT[bad.warnings[0]?.code ?? ''] && (
-                        <div className="mt-3 rounded-lg border border-[#F3C1BD] bg-white px-3 py-2">
-                          <p className="text-xs leading-relaxed text-[#6B6F7B]">
-                            <span className="font-semibold text-[#16181D]">
+                        <div className="mt-3 rounded-lg border border-[#F3C1BD] dark:border-[#7b404c] bg-card px-3 py-2">
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            <span className="font-semibold text-foreground">
                               {WARNING_HINT[bad.warnings[0].code].title}.
                             </span>{' '}
                             {WARNING_HINT[bad.warnings[0].code].text}
@@ -844,13 +844,13 @@ export default function Configurator() {
                           {alternatives[cat]!.map((alt) => (
                             <div
                               key={alt.component.id}
-                              className="flex items-center justify-between gap-3 rounded-lg border border-[#E8E9EE] bg-white px-3 py-2.5"
+                              className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5"
                             >
                               <div className="min-w-0">
-                                <span className="block truncate text-sm font-medium text-[#16181D]">
+                                <span className="block truncate text-sm font-medium text-foreground">
                                   {alt.component.name}
                                 </span>
-                                <span className="block text-xs text-[#6B6F7B]">
+                                <span className="block text-xs text-muted-foreground">
                                   {alt.price != null && alt.price - (bad.component.best_price ?? 0) !== 0
                                     ? `${alt.price - (bad.component.best_price ?? 0) > 0 ? '+' : '−'}${Math.abs(
                                         alt.price - (bad.component.best_price ?? 0),
@@ -861,7 +861,7 @@ export default function Configurator() {
                               <button
                                 type="button"
                                 onClick={() => attemptAdd(cat, alt.component.id)}
-                                className="cp-action shrink-0 rounded-lg bg-[#2E44D6] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2539B8]"
+                                className="cp-action shrink-0 rounded-lg bg-action px-3 py-1.5 text-xs font-semibold text-white hover:bg-action-hover"
                               >
                                 Выбрать
                               </button>
@@ -882,23 +882,23 @@ export default function Configurator() {
 
         {/* Правая колонка */}
         <aside className="space-y-4">
-          <div className="rounded-xl border border-[#E8E9EE] bg-white p-5">
-            <p className="text-xs text-[#6B6F7B]">Итого по выбранным предложениям</p>
-            <p className="mt-1 text-3xl font-bold text-[#16181D]">{formatPrice(total)}</p>
+          <div className="rounded-xl border border-border bg-card p-5">
+            <p className="text-xs text-muted-foreground">Итого по выбранным предложениям</p>
+            <p className="mt-1 text-3xl font-bold text-foreground">{formatPrice(total)}</p>
             {noPriceCats.length > 0 && (
-              <p className="mt-1 text-xs text-[#9AA0AB]">
+              <p className="mt-1 text-xs text-subtle">
                 Без {noPriceCats.map((c) => CATEGORY_LABEL[c].toLowerCase()).join(' и ')}: цены нет
               </p>
             )}
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#F0F1F4]">
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-divider">
               <div
-                className={`h-full rounded-full ${remaining >= 0 ? 'bg-[#2E44D6]' : 'bg-[#B3261E]'}`}
+                className={`h-full rounded-full ${remaining >= 0 ? 'bg-action' : 'bg-negative'}`}
                 style={{ width: `${Math.min(100, budget > 0 ? (total / budget) * 100 : 100)}%` }}
               />
             </div>
-            <div className="mt-2 flex justify-between text-xs text-[#6B6F7B]">
+            <div className="mt-2 flex justify-between text-xs text-muted-foreground">
               <span>Бюджет {formatPrice(budget)}</span>
-              <span className={remaining < 0 ? 'font-medium text-[#B3261E]' : ''}>
+              <span className={remaining < 0 ? 'font-medium text-negative' : ''}>
                 {remaining >= 0
                   ? `Осталось ${formatPrice(remaining)}`
                   : `Превышение на ${formatPrice(-remaining)}`}
@@ -906,43 +906,43 @@ export default function Configurator() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-[#E8E9EE] bg-white p-5">
-            <h2 className="text-sm font-semibold text-[#16181D]">Проверка совместимости</h2>
+          <div className="rounded-xl border border-border bg-card p-5">
+            <h2 className="text-sm font-semibold text-foreground">Проверка совместимости</h2>
             <ul className="mt-3 space-y-2.5 text-sm">
               {cpu && mb && (
-                <li className="flex items-center justify-between gap-2 border-b border-[#F0F1F4] pb-2.5">
-                  <span className="text-[#6B6F7B]">Сокет процессора и платы</span>
+                <li className="flex items-center justify-between gap-2 border-b border-divider pb-2.5">
+                  <span className="text-muted-foreground">Сокет процессора и платы</span>
                   {cpu.socket === mb.socket ? (
-                    <span className="font-medium text-[#1E8E4B]">{cpu.socket} ✓</span>
+                    <span className="font-medium text-positive">{cpu.socket} ✓</span>
                   ) : (
-                    <span className="font-medium text-[#B3261E]">{cpu.socket} ≠ {mb.socket}</span>
+                    <span className="font-medium text-negative">{cpu.socket} ≠ {mb.socket}</span>
                   )}
                 </li>
               )}
               {cpu && mb && (
-                <li className="flex items-center justify-between gap-2 border-b border-[#F0F1F4] pb-2.5">
-                  <span className="text-[#6B6F7B]">Поддержка процессора платой</span>
+                <li className="flex items-center justify-between gap-2 border-b border-divider pb-2.5">
+                  <span className="text-muted-foreground">Поддержка процессора платой</span>
                   {cpuSupportWarnings.some((w) => w.code === 'cpu_support_unknown') ? (
-                    <span className="font-medium text-[#B26A00]">не подтверждается</span>
+                    <span className="font-medium text-caution">не подтверждается</span>
                   ) : cpuSupportWarnings.some((w) => w.code === 'bios_update_required') ? (
-                    <span className="font-medium text-[#B26A00]">с обновлением BIOS</span>
+                    <span className="font-medium text-caution">с обновлением BIOS</span>
                   ) : (
-                    <span className="font-medium text-[#1E8E4B]">подтверждена ✓</span>
+                    <span className="font-medium text-positive">подтверждена ✓</span>
                   )}
                 </li>
               )}
               {mb && ram && (
-                <li className="flex items-center justify-between gap-2 border-b border-[#F0F1F4] pb-2.5">
-                  <span className="text-[#6B6F7B]">Тип памяти</span>
+                <li className="flex items-center justify-between gap-2 border-b border-divider pb-2.5">
+                  <span className="text-muted-foreground">Тип памяти</span>
                   {mb.memory_type === ram.memory_type ? (
-                    <span className="font-medium text-[#1E8E4B]">{ram.memory_type} ✓</span>
+                    <span className="font-medium text-positive">{ram.memory_type} ✓</span>
                   ) : (
-                    <span className="font-medium text-[#B3261E]">{ram.memory_type} ≠ {mb.memory_type}</span>
+                    <span className="font-medium text-negative">{ram.memory_type} ≠ {mb.memory_type}</span>
                   )}
                 </li>
               )}
               {!cpu || !mb ? (
-                <li className="text-xs text-[#9AA0AB]">
+                <li className="text-xs text-subtle">
                   Добавьте процессор и материнскую плату — покажем детали проверки
                 </li>
               ) : null}
@@ -950,18 +950,18 @@ export default function Configurator() {
             {psu && (
               <div className="mt-4">
                 <div className="flex justify-between text-sm">
-                  <span className="font-medium text-[#16181D]">Мощность блока питания</span>
-                  <span className="text-[#6B6F7B]">{load} из {psu.wattage} Вт</span>
+                  <span className="font-medium text-foreground">Мощность блока питания</span>
+                  <span className="text-muted-foreground">{load} из {psu.wattage} Вт</span>
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#F0F1F4]">
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-divider">
                   <div
                     className={`h-full rounded-full ${
-                      psu.wattage && load / psu.wattage <= 0.8 ? 'bg-[#1E8E4B]' : 'bg-[#B26A00]'
+                      psu.wattage && load / psu.wattage <= 0.8 ? 'bg-positive' : 'bg-caution'
                     }`}
                     style={{ width: `${Math.min(100, psu.wattage ? (load / psu.wattage) * 100 : 0)}%` }}
                   />
                 </div>
-                <p className="mt-1.5 text-xs text-[#6B6F7B]">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   {psu.wattage && psu.wattage - load >= psu.wattage * 0.3
                     ? `Запас больше ${Math.round(((psu.wattage - load) / psu.wattage) * 100)} %`
                     : 'Запас мощности мал — рекомендуем блок помощнее'}
@@ -973,8 +973,8 @@ export default function Configurator() {
           {prices.loading && <PriceSkeleton />}
           {prices.failed && <LoadingError message="Не удалось получить цены." retry={prices.retry} />}
           {pricePanel?.offers && pricePanel.offers.length > 0 && (
-            <div key={pricePanel.id} className="cp-loaded rounded-xl border border-[#E8E9EE] bg-white p-5">
-              <h2 className="text-sm font-semibold text-[#16181D]">Цены: {pricePanel.name}</h2>
+            <div key={pricePanel.id} className="cp-loaded rounded-xl border border-border bg-card p-5">
+              <h2 className="text-sm font-semibold text-foreground">Цены: {pricePanel.name}</h2>
               <ul className="mt-3 space-y-2 text-sm">
                 {[...pricePanel.offers]
                   .sort((a, b) => a.price - b.price)
@@ -986,36 +986,36 @@ export default function Configurator() {
                             href={o.url}
                             target="_blank"
                             rel="noreferrer"
-                            className="cp-link text-[#2E44D6] hover:underline"
+                            className="cp-link text-link hover:underline"
                           >
                             {o.store_name} ↗
                           </a>
                         ) : (
-                          <span className="text-[#6B6F7B]">{o.store_name}</span>
+                          <span className="text-muted-foreground">{o.store_name}</span>
                         )}
                         {o.availability === 'unknown' && (
-                          <span className="block text-xs text-[#B26A00]">наличие не подтверждено</span>
+                          <span className="block text-xs text-caution">наличие не подтверждено</span>
                         )}
                       </span>
-                      <span className="text-right font-medium text-[#16181D]">
+                      <span className="text-right font-medium text-foreground">
                         {formatPrice(pricePanel.category === 'memory' ? o.price / (pricePanel.modules_count ?? 1) : o.price)}
                         {pricePanel.category === 'memory' && (
-                          <span className="block text-xs font-normal text-[#6B6F7B]">
+                          <span className="block text-xs font-normal text-muted-foreground">
                             {(pricePanel.modules_count ?? 1) === 1
                               ? 'за одну планку'
                               : `за планку · магазинный комплект ${pricePanel.modules_count} шт. — ${formatPrice(o.price)}`}
                           </span>
                         )}
                         {i === 0 && !o.is_stale && !o.is_demo && (
-                          <span className="ml-1 text-xs font-medium text-[#1E8E4B]">· лучшая подтверждённая цена</span>
+                          <span className="ml-1 text-xs font-medium text-positive">· лучшая подтверждённая цена</span>
                         )}
                         {o.is_demo && (
-                          <span className="ml-1 rounded-full bg-[#FFF6E5] px-1.5 py-0.5 text-xs font-medium text-[#B26A00]">
+                          <span className="ml-1 rounded-full bg-caution-tint px-1.5 py-0.5 text-xs font-medium text-caution">
                             демо-цена
                           </span>
                         )}
                         {!o.is_demo && o.is_stale && (
-                          <span className="ml-1 rounded-full bg-[#FFF6E5] px-1.5 py-0.5 text-xs font-medium text-[#B26A00]">
+                          <span className="ml-1 rounded-full bg-caution-tint px-1.5 py-0.5 text-xs font-medium text-caution">
                             не актуально
                           </span>
                         )}
@@ -1034,16 +1034,16 @@ export default function Configurator() {
       {/* Название сохраняемой сборки */}
       {saveOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/70 p-4"
           onClick={(e) => e.target === e.currentTarget && !saving && setSaveOpen(false)}
           role="presentation"
         >
           <form
             onSubmit={(e) => { e.preventDefault(); void handleSave() }}
-            className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl"
+            className="w-full max-w-md rounded-2xl bg-card p-5 shadow-xl"
           >
-            <h2 className="text-base font-semibold text-[#16181D]">Сохранить сборку</h2>
-            <label htmlFor="save-build-name" className="mt-4 block text-sm font-medium text-[#16181D]">
+            <h2 className="text-base font-semibold text-foreground">Сохранить сборку</h2>
+            <label htmlFor="save-build-name" className="mt-4 block text-sm font-medium text-foreground">
               Название сборки
             </label>
             <input
@@ -1054,7 +1054,7 @@ export default function Configurator() {
               value={saveName}
               onChange={(e) => setSaveName(e.target.value)}
               placeholder="Например, Игровой ПК"
-              className="mt-2 w-full rounded-lg border border-[#E8E9EE] px-3 py-2.5 text-sm outline-none focus:border-[#2E44D6]"
+              className="mt-2 w-full rounded-lg border border-border px-3 py-2.5 text-sm outline-none focus:border-link"
             />
             {notice?.kind === 'error' && <BuildNotice notice={notice} />}
             <div className="mt-5 flex justify-end gap-2">
@@ -1062,14 +1062,14 @@ export default function Configurator() {
                 type="button"
                 onClick={() => setSaveOpen(false)}
                 disabled={saving}
-                className="cp-action rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm text-[#16181D] hover:bg-[#F5F6F8]"
+                className="cp-action rounded-lg border border-border px-4 py-2 text-sm text-foreground hover:bg-muted"
               >
                 Отмена
               </button>
               <button
                 type="submit"
                 disabled={saving || !saveName.trim()}
-                className="cp-action rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8] disabled:opacity-60"
+                className="cp-action rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white hover:bg-action-hover disabled:opacity-60"
               >
                 {saving ? 'Сохраняем…' : 'Сохранить'}
               </button>
@@ -1081,7 +1081,7 @@ export default function Configurator() {
       {/* Список для заказа */}
       {orderOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 dark:bg-black/70 p-4"
           onClick={(e) => e.target === e.currentTarget && setOrderOpen(false)}
           onKeyDown={(e) => e.key === 'Escape' && setOrderOpen(false)}
           role="presentation"
@@ -1090,32 +1090,32 @@ export default function Configurator() {
             role="dialog"
             aria-modal="true"
             aria-label="Список для заказа"
-            className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-xl"
+            className="w-full max-w-lg rounded-2xl bg-card p-5 shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#16181D]">Список для заказа</h2>
+              <h2 className="text-base font-semibold text-foreground">Список для заказа</h2>
               <button
                 type="button"
                 onClick={() => setOrderOpen(false)}
                 aria-label="Закрыть"
-                className="cp-action rounded-lg border border-[#E8E9EE] px-2.5 py-1 text-sm text-[#6B6F7B] hover:bg-[#F5F6F8]"
+                className="cp-action rounded-lg border border-border px-2.5 py-1 text-sm text-muted-foreground hover:bg-muted"
               >
                 ✕
               </button>
             </div>
-            <ul className="mt-4 divide-y divide-[#F0F1F4]">
+            <ul className="mt-4 divide-y divide-divider">
               {Object.entries(build.items).map(([cat, item]) => (
                 <li key={cat} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-[#16181D]">
+                    <span className="block truncate font-medium text-foreground">
                       {item?.component.name}
                       {item && (cat === 'memory' || cat === 'storage') && item.quantity > 1 ? ` × ${item.quantity}` : ''}
                     </span>
-                    <span className="text-xs text-[#6B6F7B]">
+                    <span className="text-xs text-muted-foreground">
                       {item?.component.price_source?.store ?? 'цена не определена'}
                     </span>
                   </span>
-                  <span className="shrink-0 font-semibold text-[#16181D]">
+                  <span className="shrink-0 font-semibold text-foreground">
                     {formatPrice(item?.price)}
                   </span>
                 </li>
@@ -1126,25 +1126,25 @@ export default function Configurator() {
                   className="flex items-center justify-between gap-3 py-2.5 text-sm"
                 >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-[#16181D]">
+                    <span className="block truncate font-medium text-foreground">
                       {item.component.name}{(item.quantity ?? 1) > 1 ? ` × ${item.quantity}` : ''}
                     </span>
-                    <span className="text-xs text-[#6B6F7B]">
+                    <span className="text-xs text-muted-foreground">
                       {item.component.price_source?.store ?? 'цена не определена'}
                     </span>
                   </span>
-                  <span className="shrink-0 font-semibold text-[#16181D]">
+                  <span className="shrink-0 font-semibold text-foreground">
                     {formatPrice(item.price)}
                   </span>
                 </li>
               ))}
             </ul>
-            <div className="mt-3 flex items-center justify-between border-t border-[#F0F1F4] pt-3">
-              <span className="text-sm text-[#6B6F7B]">Итого</span>
-              <span className="text-xl font-bold text-[#16181D]">{formatPrice(total)}</span>
+            <div className="mt-3 flex items-center justify-between border-t border-divider pt-3">
+              <span className="text-sm text-muted-foreground">Итого</span>
+              <span className="text-xl font-bold text-foreground">{formatPrice(total)}</span>
             </div>
             {!build.is_complete && (
-              <p className="mt-2 text-xs text-[#B26A00]">
+              <p className="mt-2 text-xs text-caution">
                 Сборка неполная: не хватает —{' '}
                 {build.missing_categories.map((c) => CATEGORY_LABEL[c].toLowerCase()).join(', ')}.
               </p>

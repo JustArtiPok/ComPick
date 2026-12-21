@@ -15,7 +15,7 @@ export default function ComponentImage({ src, alt, category, className = '', ima
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   const failed = Boolean(src && failedSrc === src)
   return (
-    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#F5F6F8] ${className}`}>
+    <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted ${className}`}>
       {src && !failed ? (
         <img
           src={src}

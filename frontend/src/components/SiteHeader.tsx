@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Menu, Search, UserRound, X } from 'lucide-react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import ThemeToggle from '@/components/ThemeToggle'
 import ComponentImage from '@/components/ComponentImage'
 import { LoadingError } from '@/components/LoadingViews'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -61,11 +62,11 @@ function SearchSuggestions({ query }: { query: string }) {
     <ul className="cp-loaded mt-2">
       {items.map((item) => (
         <li key={item.id}>
-          <Link to={`/catalog/${item.id}`} className="cp-suggestion flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-[#eeebf8] focus-visible:outline-[#6246d8]">
+          <Link to={`/catalog/${item.id}`} className="cp-suggestion flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-brand-tint focus-visible:outline-brand">
             <ComponentImage src={item.image_url} alt="" category={item.category} className="size-11" />
             <span className="min-w-0 break-words">
               {item.name}
-              <span className="block text-xs text-[#5f6171]">
+              <span className="block text-xs text-control">
                 {item.category === 'memory' ? `${formatPrice(item.price_per_module)} за планку` : formatPrice(item.best_price)}
               </span>
             </span>
@@ -93,7 +94,7 @@ function SearchForm() {
           placeholder="Например, RTX 4060"
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          className="min-w-0 flex-1 rounded-lg border border-[#e9e7f1] px-3 outline-none focus:border-[#6246d8] sm:text-sm"
+          className="min-w-0 flex-1 rounded-lg border border-[#e9e7f1] dark:border-border px-3 outline-none focus:border-brand sm:text-sm"
         />
         <button type="submit" disabled={!query} className="cp-action min-h-11 rounded-lg bg-[#6246d8] px-3 text-sm text-white disabled:opacity-50">
           Найти
@@ -110,23 +111,23 @@ export default function SiteHeader() {
   const [open, setOpen] = useState(false)
 
   const linkCls = ({ isActive }: { isActive: boolean }) =>
-    `cp-tab flex h-[73px] items-center whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8] ${
+    `cp-tab flex h-[73px] items-center whitespace-nowrap border-b-2 px-1 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${
       isActive
-        ? 'border-transparent font-medium text-[#6246d8]'
-        : 'border-transparent text-[#6f7080]'
+        ? 'border-transparent font-medium text-brand'
+        : 'border-transparent text-[#6f7080] dark:text-muted-foreground'
     }`
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#e9e7f1] bg-[#fbfaff]/95 backdrop-blur">
-      <div className="mx-auto flex h-[73px] max-w-[1440px] items-center gap-3 px-5 sm:px-8 lg:px-12">
+    <header className="sticky top-0 z-40 border-b border-[#e9e7f1] dark:border-border bg-[#fbfaff]/95 dark:bg-[#141621]/95 backdrop-blur">
+      <div className="mx-auto flex h-[73px] max-w-[1440px] items-center gap-1 px-2 min-[360px]:px-3 min-[420px]:px-5 sm:gap-3 sm:px-8 lg:px-12">
         <NavLink
           to="/"
           aria-label="ComPick — на главную"
-          className="cp-brand flex shrink-0 items-center gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#6246d8]"
+          className="cp-brand flex shrink-0 items-center gap-1 min-[360px]:gap-2.5 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand"
           onClick={() => setOpen(false)}
         >
-          <img src="/compick-mark.webp" alt="" width="40" height="40" className="size-10 object-contain" />
-          <span className="text-xl font-bold tracking-[-0.035em] text-[#17192a]">ComPick</span>
+          <img src="/compick-mark.webp" alt="" width="40" height="40" className="size-8 object-contain min-[360px]:size-10" />
+          <span className="text-base min-[360px]:text-xl font-bold tracking-[-0.035em] text-[#17192a] dark:text-foreground">ComPick</span>
         </NavLink>
 
         <nav aria-label="Основная навигация" className="hidden min-w-0 flex-1 items-center justify-center gap-8 md:flex">
@@ -137,12 +138,13 @@ export default function SiteHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-0 min-[420px]:gap-1.5 md:ml-0">
+          <ThemeToggle />
           <Popover key={location.key} onOpenChange={(show) => { if (show) setOpen(false) }}>
             <PopoverTrigger
               aria-label="Поиск по каталогу"
               title="Поиск по каталогу"
-              className="cp-icon flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
+              className="cp-icon flex size-11 items-center justify-center rounded-full text-control transition hover:bg-brand-tint hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               <Search size={19} aria-hidden />
             </PopoverTrigger>
@@ -150,7 +152,7 @@ export default function SiteHeader() {
               aria-label="Поиск по каталогу"
               align="end"
               collisionPadding={12}
-              className="max-h-[var(--radix-popover-content-available-height)] w-[min(26rem,calc(100vw-24px))] overflow-y-auto rounded-xl border-[#e9e7f1] bg-white p-3 text-[#17192a]"
+              className="max-h-[var(--radix-popover-content-available-height)] w-[min(26rem,calc(100vw-24px))] overflow-y-auto rounded-xl border-[#e9e7f1] dark:border-border bg-card p-3 text-[#17192a] dark:text-foreground"
             >
               <SearchForm />
             </PopoverContent>
@@ -159,7 +161,7 @@ export default function SiteHeader() {
             to={user ? '/account' : '/login'}
             aria-label={user ? `Личный кабинет: ${user.email}` : 'Войти в личный кабинет'}
             title={user ? user.email : 'Войти'}
-            className="cp-icon flex size-11 items-center justify-center rounded-full text-[#5f6171] transition hover:bg-[#eeebf8] hover:text-[#6246d8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8]"
+            className="cp-icon flex size-11 items-center justify-center rounded-full text-control transition hover:bg-brand-tint hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             <UserRound size={20} aria-hidden />
           </NavLink>
@@ -168,7 +170,7 @@ export default function SiteHeader() {
             onClick={() => setOpen((value) => !value)}
             aria-label={open ? 'Закрыть меню' : 'Открыть меню'}
             aria-expanded={open}
-            className="cp-icon flex size-11 items-center justify-center rounded-full text-[#17192a] transition hover:bg-[#eeebf8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6246d8] md:hidden"
+            className="cp-icon flex size-11 items-center justify-center rounded-full text-[#17192a] dark:text-foreground transition hover:bg-brand-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:hidden"
           >
             {open ? <X size={21} aria-hidden /> : <Menu size={21} aria-hidden />}
           </button>
@@ -176,7 +178,7 @@ export default function SiteHeader() {
       </div>
 
       {open && (
-        <nav aria-label="Мобильная навигация" className="border-t border-[#e9e7f1] bg-[#fbfaff] px-5 py-3 md:hidden">
+        <nav aria-label="Мобильная навигация" className="border-t border-[#e9e7f1] dark:border-border bg-[#fbfaff] dark:bg-[#141621] px-5 py-3 md:hidden">
           <ul className="space-y-1">
             {NAV.map((item) => (
               <li key={item.to}>
@@ -185,7 +187,7 @@ export default function SiteHeader() {
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
                     `cp-menu-link block min-h-11 rounded-xl px-4 py-3 text-sm ${
-                      isActive ? 'bg-[#eeebf8] font-medium text-[#6246d8]' : 'text-[#5f6171]'
+                      isActive ? 'bg-brand-tint font-medium text-brand' : 'text-control'
                     }`
                   }
                 >

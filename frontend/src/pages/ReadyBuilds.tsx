@@ -64,8 +64,8 @@ export default function ReadyBuilds() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Готовые сборки</h1>
-      <p className="mt-2 text-sm text-[#6B6F7B]">
+      <h1 className="text-3xl font-bold tracking-tight text-foreground">Готовые сборки</h1>
+      <p className="mt-2 text-sm text-muted-foreground">
         Сборки из каталога под выбранное назначение. Совместимость проверена
       </p>
 
@@ -76,8 +76,8 @@ export default function ReadyBuilds() {
           aria-pressed={filter === 'all'}
           className={`cp-action rounded-full px-4 py-2 text-sm transition-colors ${
             filter === 'all'
-              ? 'bg-[#16181D] text-white'
-              : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
+              ? 'bg-active text-white'
+              : 'border border-border text-foreground hover:bg-muted'
           }`}
         >
           Все
@@ -90,8 +90,8 @@ export default function ReadyBuilds() {
             aria-pressed={filter === p.name}
             className={`cp-action rounded-full px-4 py-2 text-sm transition-colors ${
               filter === p.name
-                ? 'bg-[#16181D] text-white'
-                : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
+                ? 'bg-active text-white'
+                : 'border border-border text-foreground hover:bg-muted'
             }`}
           >
             {capitalize(p.name)}
@@ -104,32 +104,32 @@ export default function ReadyBuilds() {
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {visible.map((card) => (
-          <article key={card.profile.id} onPointerMove={moveCardLight} className="cp-loaded cp-card rounded-2xl border border-[#E8E9EE] bg-white p-5">
-            <h2 className="text-base font-semibold text-[#16181D]">
+          <article key={card.profile.id} onPointerMove={moveCardLight} className="cp-loaded cp-card rounded-2xl border border-border bg-card p-5">
+            <h2 className="text-base font-semibold text-foreground">
               Сборка: {capitalize(card.profile.name)}
             </h2>
-            <p className="mt-0.5 text-xs text-[#6B6F7B]">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               Приоритет — {CATEGORY_LABEL[card.profile.priority_category].toLowerCase()}
             </p>
             <div className="mt-4 flex items-center justify-between">
-              <span className="text-2xl font-bold text-[#16181D]">
+              <span className="text-2xl font-bold text-foreground">
                 {formatPrice(card.rec.total_price)}
               </span>
-              <span className="rounded-full bg-[#E7F6EC] px-2.5 py-1 text-xs font-medium text-[#1E8E4B]">
+              <span className="rounded-full bg-positive-tint px-2.5 py-1 text-xs font-medium text-positive">
                 Совместимо
               </span>
             </div>
             <button
               type="button"
               onClick={() => openInConfigurator(card)}
-              className="cp-action mt-4 w-full rounded-lg border border-[#E8E9EE] px-4 py-2.5 text-sm font-medium text-[#16181D] transition-colors hover:bg-[#F5F6F8]"
+              className="cp-action mt-4 w-full rounded-lg border border-border px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
             >
               Открыть в конфигураторе
             </button>
           </article>
         ))}
         {!loading && visible.length === 0 && !failed && (
-          <p className="text-sm text-[#9AA0AB]">Под это назначение сборок не нашлось.</p>
+          <p className="text-sm text-subtle">Под это назначение сборок не нашлось.</p>
         )}
       </div>
     </main>

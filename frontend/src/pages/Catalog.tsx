@@ -20,13 +20,13 @@ const CATEGORY_PLURAL: Record<Category, string> = {
 function freshness(c: Component) {
   if (c.best_price == null) return null
   if (c.price_source?.is_demo)
-    return { label: 'Демо-цена · требует проверки', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
+    return { label: 'Демо-цена · требует проверки', cls: 'bg-caution-tint text-caution' }
   const updated = c.price_source?.updated_at
   if (!updated) return null
   const stale = (Date.now() - new Date(updated).getTime()) / 3_600_000 > 30 * 24
   return stale
-    ? { label: 'Не актуально', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
-    : { label: 'Актуально', cls: 'bg-[#E7F6EC] text-[#1E8E4B]' }
+    ? { label: 'Не актуально', cls: 'bg-caution-tint text-caution' }
+    : { label: 'Актуально', cls: 'bg-positive-tint text-positive' }
 }
 
 const EMPTY_ITEMS: Component[] = []
@@ -35,7 +35,7 @@ function CatalogSkeleton() {
   return (
     <div className="mt-3 grid gap-4 xl:grid-cols-2" aria-hidden="true">
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="min-w-0 rounded-xl border border-[#E8E9EE] p-4">
+        <div key={index} className="min-w-0 rounded-xl border border-border p-4">
           <div className="flex items-start gap-3">
             <Skeleton className="size-20 shrink-0 sm:size-24" />
             <div className="min-w-0 flex-1 space-y-2">
@@ -45,7 +45,7 @@ function CatalogSkeleton() {
               <Skeleton className="h-4 w-2/5" />
             </div>
           </div>
-          <div className="mt-3 border-t border-[#F0F1F4] pt-2">
+          <div className="mt-3 border-t border-divider pt-2">
             <Skeleton className="my-3.5 h-4 w-3/4" />
           </div>
           <Skeleton className="mt-5 h-11 w-full rounded-lg" />
@@ -55,7 +55,7 @@ function CatalogSkeleton() {
   )
 }
 
-const inputClass = 'min-h-11 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2 text-sm outline-none focus:border-[#2E44D6]'
+const inputClass = 'min-h-11 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-link'
 
 export default function Catalog() {
   const { state, key } = useLocation()
@@ -132,57 +132,57 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-[#16181D] focus:outline-none">
+      <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-foreground focus:outline-none">
         Каталог комплектующих
       </h1>
-      <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]">
+      <p className="mt-2 max-w-[75ch] text-sm leading-6 text-muted-foreground">
         {tab ? 'Фильтры работают по уже загруженной категории.' : 'Поиск по всем категориям.'} Для памяти показываем цену одной планки; цена магазинного комплекта указана отдельно.
       </p>
 
       <div className="mt-6 grid min-w-0 gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="h-fit min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-4">
-          <h2 className="px-2 text-sm font-semibold text-[#16181D]">Категории</h2>
+        <aside className="h-fit min-w-0 rounded-2xl border border-border bg-card p-4">
+          <h2 className="px-2 text-sm font-semibold text-foreground">Категории</h2>
           <ul className="mt-2 flex gap-1 overflow-x-auto pb-2 md:block md:space-y-0.5 md:overflow-visible md:pb-0" aria-label="Категории каталога">
             {CATEGORIES.map((category) => (
               <li key={category} className="shrink-0">
                 <button type="button" onClick={() => changeCategory(category)} aria-pressed={tab === category}
-                  className={`cp-category min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-[#2E44D6] md:w-full md:px-2 ${tab === category ? 'bg-[#EEF0FF] font-semibold text-[#2539B8]' : 'text-[#6B6F7B] hover:bg-[#F5F6F8]'}`}>
+                  className={`cp-category min-h-11 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-link md:w-full md:px-2 ${tab === category ? 'bg-selected font-semibold text-link-strong' : 'text-muted-foreground hover:bg-muted'}`}>
                   {CATEGORY_PLURAL[category]}
                 </button>
               </li>
             ))}
           </ul>
-          <button type="button" onClick={resetFilters} className="cp-action mt-3 min-h-11 w-full rounded-lg border border-[#E8E9EE] px-3 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]">
+          <button type="button" onClick={resetFilters} className="cp-action mt-3 min-h-11 w-full rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">
             Сбросить фильтры
           </button>
         </aside>
 
-        <section className="min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-4 sm:p-5" aria-busy={loading}>
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-5" aria-busy={loading}>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="text-xs font-medium text-[#6B6F7B] sm:col-span-2 lg:col-span-3">Название
+            <label className="text-xs font-medium text-muted-foreground sm:col-span-2 lg:col-span-3">Название
               <input type="search" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Например, Ryzen 5" className={`${inputClass} mt-1`} />
             </label>
-            <label className="text-xs font-medium text-[#6B6F7B]">Производитель
+            <label className="text-xs font-medium text-muted-foreground">Производитель
               <select value={brand} onChange={(event) => setBrand(event.target.value)} className={`${inputClass} mt-1`}>
                 <option value="">Все производители</option>
                 {brands.map((value) => <option key={value} value={value}>{value}</option>)}
               </select>
             </label>
-            <label className="text-xs font-medium text-[#6B6F7B]">Цена от, ₽
+            <label className="text-xs font-medium text-muted-foreground">Цена от, ₽
               <input type="number" min="0" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} className={`${inputClass} mt-1`} />
             </label>
-            <label className="text-xs font-medium text-[#6B6F7B]">Цена до, ₽
+            <label className="text-xs font-medium text-muted-foreground">Цена до, ₽
               <input type="number" min="0" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} className={`${inputClass} mt-1`} />
             </label>
             {specLabel && (
-              <label className="text-xs font-medium text-[#6B6F7B]">{specLabel}
+              <label className="text-xs font-medium text-muted-foreground">{specLabel}
                 <select value={specFilter} onChange={(event) => setSpecFilter(event.target.value)} className={`${inputClass} mt-1`}>
                   <option value="">Любой вариант</option>
                   {specOptions.map((value) => <option key={value} value={value}>{value}</option>)}
                 </select>
               </label>
             )}
-            <label className="text-xs font-medium text-[#6B6F7B]">Сортировка
+            <label className="text-xs font-medium text-muted-foreground">Сортировка
               <select value={sort} onChange={(event) => setSort(event.target.value)} className={`${inputClass} mt-1`}>
                 <option value="price-asc">Сначала дешёвые</option>
                 <option value="price-desc">Сначала дорогие</option>
@@ -193,7 +193,7 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
 
           {failed && <LoadingError message="Не удалось загрузить детали. Проверьте соединение и повторите запрос." retry={retry} />}
           {!failed && (
-            <p className="mt-4 text-sm text-[#6B6F7B]" aria-live="polite">
+            <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
               {loading ? 'Загружаем модели…' : `Найдено моделей: ${visible.length}`}
             </p>
           )}
@@ -204,37 +204,37 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
                 const status = freshness(component)
                 const isSingleModule = component.category === 'memory' && (component.modules_count ?? 1) === 1
                 return (
-                  <li key={component.id} onPointerMove={moveCardLight} className="cp-card min-w-0 rounded-xl border border-[#E8E9EE] p-4">
+                  <li key={component.id} onPointerMove={moveCardLight} className="cp-card min-w-0 rounded-xl border border-border p-4">
                     <div className="flex min-w-0 items-start gap-3">
                       <ComponentImage src={component.image_url} alt={component.name} category={component.category} className="h-20 w-20 sm:h-24 sm:w-24" />
                       <div className="min-w-0 flex-1">
-                        <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="cp-model text-left text-sm font-semibold leading-5 text-[#16181D] hover:text-[#2539B8]">
+                        <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="cp-model text-left text-sm font-semibold leading-5 text-foreground hover:text-link-strong">
                           {component.name}
                         </button>
-                        <p className="mt-1 text-xs leading-5 text-[#6B6F7B]">{specLine(component)}</p>
-                        <p className="mt-2 text-base font-semibold text-[#16181D]">
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">{specLine(component)}</p>
+                        <p className="mt-2 text-base font-semibold text-foreground">
                           {formatPrice(component.category === 'memory' ? component.price_per_module : component.best_price)}
                         </p>
                         {component.category === 'memory' && (
-                          <p className="text-xs text-[#6B6F7B]">{isSingleModule ? 'за одну планку' : `за планку · магазинный комплект ${component.modules_count} шт. — ${formatPrice(component.best_price)}`}</p>
+                          <p className="text-xs text-muted-foreground">{isSingleModule ? 'за одну планку' : `за планку · магазинный комплект ${component.modules_count} шт. — ${formatPrice(component.best_price)}`}</p>
                         )}
                         {status && <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${status.cls}`}>{status.label}</span>}
                       </div>
                     </div>
-                    <details className="mt-3 border-t border-[#F0F1F4] pt-2">
-                      <summary className="min-h-11 cursor-pointer py-2 text-xs font-medium text-[#2539B8]">Зачем нужна и как сэкономить</summary>
-                      <div className="space-y-2 pb-2 text-sm leading-6 text-[#6B6F7B]">
+                    <details className="mt-3 border-t border-divider pt-2">
+                      <summary className="min-h-11 cursor-pointer py-2 text-xs font-medium text-link-strong">Зачем нужна и как сэкономить</summary>
+                      <div className="space-y-2 pb-2 text-sm leading-6 text-muted-foreground">
                         <p>{COMPONENT_GUIDES[component.category].purpose}</p>
                         <p>{COMPONENT_GUIDES[component.category].saving}</p>
                       </div>
                     </details>
-                    <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="cp-action mt-2 min-h-11 w-full rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8]">
+                    <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="cp-action mt-2 min-h-11 w-full rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
                       Характеристики и цены
                     </button>
                   </li>
                 )
               })}
-              {visible.length === 0 && <li className="py-8 text-center text-sm text-[#6B6F7B] sm:col-span-2">По этим фильтрам деталей не нашлось. Сбросьте фильтры и попробуйте снова.</li>}
+              {visible.length === 0 && <li className="py-8 text-center text-sm text-muted-foreground sm:col-span-2">По этим фильтрам деталей не нашлось. Сбросьте фильтры и попробуйте снова.</li>}
             </ul>
           ) : null}
         </section>

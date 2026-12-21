@@ -42,13 +42,13 @@ function specs(c: Component): [string, string][] {
 
 function offerStatus(o: { availability: string; is_stale: boolean; is_demo: boolean }) {
   if (o.is_demo)
-    return { label: 'Демо-цена · проверить', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
+    return { label: 'Демо-цена · проверить', cls: 'bg-caution-tint text-caution' }
   if (o.availability === 'unknown')
-    return { label: 'Наличие не подтверждено', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
+    return { label: 'Наличие не подтверждено', cls: 'bg-caution-tint text-caution' }
   if (o.availability !== 'in_stock')
-    return { label: 'Нет в наличии', cls: 'bg-[#F5F6F8] text-[#6B6F7B]' }
-  if (o.is_stale) return { label: 'Не актуально', cls: 'bg-[#FFF6E5] text-[#B26A00]' }
-  return { label: 'В наличии', cls: 'bg-[#E7F6EC] text-[#1E8E4B]' }
+    return { label: 'Нет в наличии', cls: 'bg-muted text-muted-foreground' }
+  if (o.is_stale) return { label: 'Не актуально', cls: 'bg-caution-tint text-caution' }
+  return { label: 'В наличии', cls: 'bg-positive-tint text-positive' }
 }
 
 function updatedLabel(o: { updated_at: string; is_stale: boolean; is_demo: boolean }) {
@@ -65,7 +65,7 @@ export default function ComponentDetail() {
     return (
       <main className="mx-auto max-w-6xl px-4 py-8">
         <LoadingError message="Деталь не найдена или сервер недоступен." retry={retry} />
-        <Link to="/catalog" className="cp-link mt-4 inline-block text-sm text-[#2E44D6] hover:underline">
+        <Link to="/catalog" className="cp-link mt-4 inline-block text-sm text-link hover:underline">
           ← Назад в каталог
         </Link>
       </main>
@@ -77,46 +77,46 @@ export default function ComponentDetail() {
 
   return (
     <main className="cp-loaded mx-auto max-w-6xl px-4 py-8">
-      <nav className="text-sm text-[#6B6F7B]" aria-label="Хлебные крошки">
-        <Link to="/catalog" className="cp-link hover:text-[#16181D]">Каталог</Link>
+      <nav className="text-sm text-muted-foreground" aria-label="Хлебные крошки">
+        <Link to="/catalog" className="cp-link hover:text-foreground">Каталог</Link>
         {' / '}
         {CATEGORY_LABEL[item.category]}
       </nav>
-      <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-[#16181D] sm:text-3xl">{item.name}</h1>
-      <p className="mt-1 text-sm text-[#6B6F7B]">
+      <h1 className="mt-2 break-words text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{item.name}</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
         {CATEGORY_LABEL[item.category]} · {item.brand}
       </p>
 
-      <section className="mt-5 grid min-w-0 gap-5 rounded-2xl border border-[#E8E9EE] bg-white p-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:p-5">
+      <section className="mt-5 grid min-w-0 gap-5 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:p-5">
         <ComponentImage src={item.image_url} alt={item.name} category={item.category} className="h-32 w-32 sm:h-36 sm:w-36" />
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-[#16181D]">Зачем нужна эта деталь</h2>
-          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]">{COMPONENT_GUIDES[item.category].purpose}</p>
-          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]"><span className="font-medium text-[#16181D]">Как сэкономить: </span>{COMPONENT_GUIDES[item.category].saving}</p>
-          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]"><span className="font-medium text-[#16181D]">Важно: </span>{COMPONENT_GUIDES[item.category].caution}</p>
+          <h2 className="text-base font-semibold text-foreground">Зачем нужна эта деталь</h2>
+          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-muted-foreground">{COMPONENT_GUIDES[item.category].purpose}</p>
+          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-muted-foreground"><span className="font-medium text-foreground">Как сэкономить: </span>{COMPONENT_GUIDES[item.category].saving}</p>
+          <p className="mt-2 max-w-[75ch] text-sm leading-6 text-muted-foreground"><span className="font-medium text-foreground">Важно: </span>{COMPONENT_GUIDES[item.category].caution}</p>
         </div>
       </section>
 
       <div className="mt-6 grid min-w-0 gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)]">
-        <details className="h-fit min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-5">
-          <summary className="min-h-11 cursor-pointer py-2 text-base font-semibold text-[#16181D]">Характеристики</summary>
-          <dl className="mt-3 divide-y divide-[#F0F1F4]">
+        <details className="h-fit min-w-0 rounded-2xl border border-border bg-card p-5">
+          <summary className="min-h-11 cursor-pointer py-2 text-base font-semibold text-foreground">Характеристики</summary>
+          <dl className="mt-3 divide-y divide-divider">
             {specs(item).map(([k, v]) => (
               <div key={k} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-3 py-2.5 text-sm">
-                <dt className="break-words text-[#6B6F7B]">{k}</dt>
-                <dd className="break-words text-right font-medium text-[#16181D]">{v}</dd>
+                <dt className="break-words text-muted-foreground">{k}</dt>
+                <dd className="break-words text-right font-medium text-foreground">{v}</dd>
               </div>
             ))}
           </dl>
         </details>
 
-        <section className="min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-5">
-          <h2 className="text-base font-semibold text-[#16181D]">Предложения магазинов</h2>
-          <p className="mt-1 text-xs leading-5 text-[#6B6F7B]">
+        <section className="min-w-0 rounded-2xl border border-border bg-card p-5">
+          <h2 className="text-base font-semibold text-foreground">Предложения магазинов</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">
             Подтверждённые и демонстрационные цены помечены отдельно. Наличие и стоимость проверяйте на странице товара в магазине
           </p>
 
-          <div className="mt-4 hidden grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] gap-3 border-b border-[#F0F1F4] pb-2 text-xs font-medium text-[#6B6F7B] lg:grid">
+          <div className="mt-4 hidden grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] gap-3 border-b border-divider pb-2 text-xs font-medium text-muted-foreground lg:grid">
             <span>Магазин</span>
             <span>Цена</span>
             <span>Наличие</span>
@@ -124,7 +124,7 @@ export default function ComponentDetail() {
             <span />
           </div>
 
-          <ul className="divide-y divide-[#F0F1F4]">
+          <ul className="divide-y divide-divider">
             {offers.map((o, i) => {
               const s = offerStatus(o)
               const url = o.url
@@ -133,18 +133,18 @@ export default function ComponentDetail() {
                   key={o.store_id}
                   className="cp-row grid grid-cols-1 gap-2 py-3 lg:grid-cols-[1fr_0.7fr_0.9fr_1fr_auto] lg:items-center lg:gap-3"
                 >
-                  <span className="text-sm font-semibold text-[#16181D]">{o.store_name}</span>
-                  <span className="text-sm font-semibold text-[#16181D]">
+                  <span className="text-sm font-semibold text-foreground">{o.store_name}</span>
+                  <span className="text-sm font-semibold text-foreground">
                     {formatPrice(item.category === 'memory' ? o.price / (item.modules_count ?? 1) : o.price)}
                     {item.category === 'memory' && (
-                      <span className="block text-xs font-normal text-[#6B6F7B]">
+                      <span className="block text-xs font-normal text-muted-foreground">
                         {(item.modules_count ?? 1) === 1
                           ? 'за одну планку'
                           : `за планку · магазинный комплект ${item.modules_count} шт. — ${formatPrice(o.price)}`}
                       </span>
                     )}
                     {i === 0 && !o.is_stale && !o.is_demo && (
-                      <span className="ml-1 text-xs font-medium text-[#1E8E4B]">· лучшая подтверждённая</span>
+                      <span className="ml-1 text-xs font-medium text-positive">· лучшая подтверждённая</span>
                     )}
                   </span>
                   <span>
@@ -152,7 +152,7 @@ export default function ComponentDetail() {
                       {s.label}
                     </span>
                   </span>
-                  <span className="text-xs text-[#6B6F7B]">{updatedLabel(o)}</span>
+                  <span className="text-xs text-muted-foreground">{updatedLabel(o)}</span>
                   {url ? (
                     <a
                       href={url}
@@ -160,8 +160,8 @@ export default function ComponentDetail() {
                       rel="noreferrer"
                       className={`cp-action w-fit rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${
                         i === 0
-                          ? 'bg-[#2E44D6] text-white hover:bg-[#2539B8]'
-                          : 'border border-[#E8E9EE] text-[#16181D] hover:bg-[#F5F6F8]'
+                          ? 'bg-action text-white hover:bg-action-hover'
+                          : 'border border-border text-foreground hover:bg-muted'
                       }`}
                     >
                       {o.availability === 'unknown' ? 'Найти в магазине' : 'К товару в магазине'}
@@ -173,12 +173,12 @@ export default function ComponentDetail() {
               )
             })}
             {offers.length === 0 && (
-              <li className="py-6 text-center text-sm text-[#9AA0AB]">
+              <li className="py-6 text-center text-sm text-subtle">
                 Предложений магазинов пока нет — цена не определена.
               </li>
             )}
           </ul>
-          <p className="mt-3 text-xs text-[#9AA0AB]">
+          <p className="mt-3 text-xs text-subtle">
             Кнопка откроет страницу товара в магазине в новой вкладке
           </p>
         </section>
