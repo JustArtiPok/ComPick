@@ -141,7 +141,7 @@ CREATE TABLE offer_price_history (
     availability  ENUM('in_stock','out_of_stock','preorder','unknown') NOT NULL,
     recorded_at   DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (history_id),
-    KEY idx_offer_price_history_offer_time (offer_id, recorded_at),
+    UNIQUE KEY uq_offer_price_history_snapshot (offer_id, recorded_at, price, availability),
     CONSTRAINT chk_offer_price_history_price_nonnegative CHECK (price >= 0),
     CONSTRAINT fk_offer_price_history_offer
         FOREIGN KEY (offer_id) REFERENCES store_offers (offer_id)

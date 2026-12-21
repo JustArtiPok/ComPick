@@ -1,6 +1,6 @@
 -- ComPick — наполнение БД каталогом (срез цен и ссылки на товары: 12.12.2026)
 -- Генерируется из backend/app/catalog_data.py — единый источник данных.
--- Повторный запуск обновляет записи по ID, не дублирует их.
+-- Повторный запуск обновляет каталог по ID и добавляет только недостающие записи истории.
 
 USE ComPick;
 INSERT INTO component_categories (category_id, name, description) VALUES (1, 'processor', 'Процессор') ON DUPLICATE KEY UPDATE description = VALUES(description);
@@ -142,4 +142,105 @@ INSERT INTO components (component_id, category_id, manufacturer, model, socket, 
 INSERT INTO store_offers (offer_id, component_id, store_id, price, currency, availability, product_url, checked_at) VALUES (89, 38, 1, 4499, 'RUB', 'unknown', 'https://www.dns-shop.ru/search/?q=Kingston+NV2+500+%D0%93%D0%91+%28NVMe%29', '2026-12-12 09:00:00') ON DUPLICATE KEY UPDATE price = VALUES(price), availability = VALUES(availability), product_url = VALUES(product_url), checked_at = VALUES(checked_at);
 INSERT INTO store_offers (offer_id, component_id, store_id, price, currency, availability, product_url, checked_at) VALUES (90, 38, 2, 4699, 'RUB', 'unknown', 'https://www.citilink.ru/search/?text=Kingston+NV2+500+%D0%93%D0%91+%28NVMe%29', '2026-12-12 09:00:00') ON DUPLICATE KEY UPDATE price = VALUES(price), availability = VALUES(availability), product_url = VALUES(product_url), checked_at = VALUES(checked_at);
 INSERT INTO store_offers (offer_id, component_id, store_id, price, currency, availability, product_url, checked_at) VALUES (91, 38, 3, 4390, 'RUB', 'unknown', 'https://www.regard.ru/catalog?search=Kingston+NV2+500+%D0%93%D0%91+%28NVMe%29', '2026-12-12 09:00:00') ON DUPLICATE KEY UPDATE price = VALUES(price), availability = VALUES(availability), product_url = VALUES(product_url), checked_at = VALUES(checked_at);
-INSERT INTO offer_price_history (offer_id, price, availability, recorded_at) VALUES (1, 5999, 'in_stock', '2026-12-12 09:00:00'), (2, 6299, 'in_stock', '2026-12-12 09:00:00'), (3, 6499, 'in_stock', '2026-12-12 09:00:00'), (4, 6799, 'in_stock', '2026-12-12 09:00:00'), (5, 7999, 'in_stock', '2026-12-12 09:00:00'), (6, 8299, 'in_stock', '2026-12-12 09:00:00'), (7, 9999, 'in_stock', '2026-12-12 09:00:00'), (8, 10499, 'in_stock', '2026-12-12 09:00:00'), (9, 15999, 'in_stock', '2026-12-12 09:00:00'), (10, 16499, 'in_stock', '2026-12-12 09:00:00'), (11, 15790, 'in_stock', '2026-12-12 09:00:00'), (12, 27999, 'in_stock', '2026-12-12 09:00:00'), (13, 28499, 'in_stock', '2026-12-12 09:00:00'), (14, 11999, 'in_stock', '2026-12-12 09:00:00'), (15, 12499, 'in_stock', '2026-12-12 09:00:00'), (16, 11790, 'in_stock', '2026-12-12 09:00:00'), (17, 14999, 'in_stock', '2026-12-12 09:00:00'), (18, 15499, 'in_stock', '2026-12-12 09:00:00'), (19, 18999, 'in_stock', '2026-12-12 09:00:00'), (20, 19499, 'in_stock', '2026-12-12 09:00:00'), (21, 18690, 'in_stock', '2026-12-12 09:00:00'), (22, 21999, 'in_stock', '2026-12-12 09:00:00'), (23, 22999, 'in_stock', '2026-12-12 09:00:00'), (24, 21590, 'in_stock', '2026-12-12 09:00:00'), (25, 39999, 'in_stock', '2026-12-12 09:00:00'), (26, 40999, 'in_stock', '2026-12-12 09:00:00'), (27, 39490, 'in_stock', '2026-12-12 09:00:00'), (28, 74999, 'in_stock', '2026-12-12 09:00:00'), (29, 76999, 'in_stock', '2026-12-12 09:00:00'), (30, 73990, 'in_stock', '2026-12-12 09:00:00'), (31, 32999, 'in_stock', '2026-12-12 09:00:00'), (32, 33999, 'in_stock', '2026-12-12 09:00:00'), (33, 7999, 'in_stock', '2026-12-12 09:00:00'), (34, 8299, 'in_stock', '2026-12-12 09:00:00'), (35, 8999, 'in_stock', '2026-12-12 09:00:00'), (36, 9499, 'in_stock', '2026-12-12 09:00:00'), (37, 9999, 'in_stock', '2026-12-12 09:00:00'), (38, 10499, 'in_stock', '2026-12-12 09:00:00'), (39, 13999, 'in_stock', '2026-12-12 09:00:00'), (40, 14499, 'in_stock', '2026-12-12 09:00:00'), (41, 13790, 'in_stock', '2026-12-12 09:00:00'), (42, 13999, 'in_stock', '2026-12-12 09:00:00'), (43, 14499, 'in_stock', '2026-12-12 09:00:00'), (44, 14999, 'in_stock', '2026-12-12 09:00:00'), (45, 15499, 'in_stock', '2026-12-12 09:00:00'), (46, 14790, 'in_stock', '2026-12-12 09:00:00'), (47, 14999, 'in_stock', '2026-12-12 09:00:00'), (48, 15499, 'in_stock', '2026-12-12 09:00:00'), (49, 12999, 'in_stock', '2026-12-12 09:00:00'), (50, 13499, 'in_stock', '2026-12-12 09:00:00'), (51, 19999, 'in_stock', '2026-12-12 09:00:00'), (52, 20499, 'in_stock', '2026-12-12 09:00:00'), (53, 3999, 'in_stock', '2026-12-12 09:00:00'), (54, 4199, 'in_stock', '2026-12-12 09:00:00'), (55, 5499, 'in_stock', '2026-12-12 09:00:00'), (56, 5699, 'in_stock', '2026-12-12 09:00:00'), (57, 5390, 'in_stock', '2026-12-12 09:00:00'), (58, 6499, 'in_stock', '2026-12-12 09:00:00'), (59, 6699, 'in_stock', '2026-12-12 09:00:00'), (60, 6390, 'in_stock', '2026-12-12 09:00:00'), (61, 9499, 'in_stock', '2026-12-12 09:00:00'), (62, 9799, 'in_stock', '2026-12-12 09:00:00'), (63, 11999, 'in_stock', '2026-12-12 09:00:00'), (64, 12499, 'in_stock', '2026-12-12 09:00:00'), (65, 7999, 'in_stock', '2026-12-12 09:00:00'), (66, 8499, 'in_stock', '2026-12-12 09:00:00'), (67, 7790, 'in_stock', '2026-12-12 09:00:00'), (68, 13999, 'in_stock', '2026-12-12 09:00:00'), (69, 14499, 'in_stock', '2026-12-12 09:00:00'), (70, 119999, 'in_stock', '2026-12-12 09:00:00'), (71, 121999, 'in_stock', '2026-12-12 09:00:00'), (72, 24999, 'in_stock', '2026-12-12 09:00:00'), (73, 25999, 'in_stock', '2026-12-12 09:00:00'), (74, 24490, 'in_stock', '2026-12-12 09:00:00'), (75, 26999, 'in_stock', '2026-12-12 09:00:00'), (76, 27999, 'in_stock', '2026-12-12 09:00:00'), (77, 29999, 'in_stock', '2026-12-12 09:00:00'), (78, 30999, 'in_stock', '2026-12-12 09:00:00'), (79, 44999, 'in_stock', '2026-12-12 09:00:00'), (80, 45999, 'in_stock', '2026-12-12 09:00:00'), (81, 10999, 'in_stock', '2026-12-12 09:00:00'), (82, 11499, 'in_stock', '2026-12-12 09:00:00'), (83, 19999, 'in_stock', '2026-12-12 09:00:00'), (84, 20499, 'in_stock', '2026-12-12 09:00:00'), (85, 19790, 'in_stock', '2026-12-12 09:00:00'), (86, 6999, 'in_stock', '2026-12-12 09:00:00'), (87, 7299, 'in_stock', '2026-12-12 09:00:00'), (88, 6890, 'in_stock', '2026-12-12 09:00:00'), (89, 4499, 'in_stock', '2026-12-12 09:00:00'), (90, 4699, 'in_stock', '2026-12-12 09:00:00'), (91, 4390, 'in_stock', '2026-12-12 09:00:00');
+
+-- Сохраняем исходный срез независимо от текущего наличия в store_offers.
+-- Пропускаем уже записанные строки и в базах, где ещё нет уникального индекса.
+INSERT INTO offer_price_history (offer_id, price, availability, recorded_at)
+SELECT s.offer_id, s.price, s.availability, s.recorded_at
+FROM (
+    SELECT 1 AS offer_id, 5999 AS price, 'in_stock' AS availability, '2026-12-12 09:00:00' AS recorded_at
+    UNION ALL SELECT 2, 6299, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 3, 6499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 4, 6799, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 5, 7999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 6, 8299, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 7, 9999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 8, 10499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 9, 15999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 10, 16499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 11, 15790, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 12, 27999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 13, 28499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 14, 11999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 15, 12499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 16, 11790, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 17, 14999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 18, 15499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 19, 18999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 20, 19499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 21, 18690, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 22, 21999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 23, 22999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 24, 21590, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 25, 39999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 26, 40999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 27, 39490, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 28, 74999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 29, 76999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 30, 73990, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 31, 32999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 32, 33999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 33, 7999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 34, 8299, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 35, 8999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 36, 9499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 37, 9999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 38, 10499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 39, 13999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 40, 14499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 41, 13790, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 42, 13999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 43, 14499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 44, 14999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 45, 15499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 46, 14790, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 47, 14999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 48, 15499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 49, 12999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 50, 13499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 51, 19999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 52, 20499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 53, 3999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 54, 4199, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 55, 5499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 56, 5699, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 57, 5390, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 58, 6499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 59, 6699, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 60, 6390, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 61, 9499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 62, 9799, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 63, 11999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 64, 12499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 65, 7999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 66, 8499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 67, 7790, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 68, 13999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 69, 14499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 70, 119999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 71, 121999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 72, 24999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 73, 25999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 74, 24490, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 75, 26999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 76, 27999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 77, 29999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 78, 30999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 79, 44999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 80, 45999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 81, 10999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 82, 11499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 83, 19999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 84, 20499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 85, 19790, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 86, 6999, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 87, 7299, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 88, 6890, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 89, 4499, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 90, 4699, 'in_stock', '2026-12-12 09:00:00'
+    UNION ALL SELECT 91, 4390, 'in_stock', '2026-12-12 09:00:00'
+) AS s
+LEFT JOIN offer_price_history AS h
+    ON h.offer_id = s.offer_id AND h.recorded_at = s.recorded_at
+   AND h.price = s.price AND h.availability = s.availability
+WHERE h.history_id IS NULL;
