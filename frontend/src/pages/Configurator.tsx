@@ -6,6 +6,7 @@ import { BuildRowsSkeleton, ConfiguratorSkeleton, LoadingError, PriceSkeleton } 
 import { useComponentDetail } from '@/lib/useResource'
 import { moveCardLight } from '@/lib/cardLight'
 import { useAuth } from '@/lib/auth'
+import BackToTop from '@/components/BackToTop'
 import CategoryIcon from '@/components/CategoryIcon'
 import ComponentImage from '@/components/ComponentImage'
 import { WARNING_HINT } from '@/lib/glossary'
@@ -100,6 +101,7 @@ function readDraft(): BuildDraft | null {
 export default function Configurator() {
   const navigate = useNavigate()
   const location = useLocation()
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const draftAtStart = useRef(readDraft()).current
   const initStarted = useRef(false)
   const recommendationVersion = useRef(0)
@@ -472,7 +474,9 @@ export default function Configurator() {
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Моя сборка</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-[#16181D] focus:outline-none">
+            Моя сборка
+          </h1>
           <p className="mt-1 text-sm text-[#6B6F7B]">Настройте назначение и бюджет, затем выберите комплектующие</p>
         </div>
         <div className="flex gap-2">
@@ -1024,6 +1028,8 @@ export default function Configurator() {
         </aside>
       </div>
       )}
+
+      {!saveOpen && !orderOpen && <BackToTop headingRef={headingRef} />}
 
       {/* Название сохраняемой сборки */}
       {saveOpen && (
