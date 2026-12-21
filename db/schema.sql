@@ -67,6 +67,29 @@ CREATE TABLE components (
     PRIMARY KEY (component_id),
     KEY idx_components_category (category_id),
     KEY idx_components_socket (socket),
+    -- CHECK допускает пропуски. NULLIF также учитывает явный null в JSON.
+    CONSTRAINT chk_components_tdp_w_nonnegative
+        CHECK (tdp_w >= 0),
+    CONSTRAINT chk_components_length_mm_nonnegative
+        CHECK (length_mm >= 0),
+    CONSTRAINT chk_components_base_power_draw_nonnegative
+        CHECK (NULLIF(specifications->>'$.base_power_draw', 'null') >= 0),
+    CONSTRAINT chk_components_wattage_nonnegative
+        CHECK (NULLIF(specifications->>'$.wattage', 'null') >= 0),
+    CONSTRAINT chk_components_max_gpu_length_mm_nonnegative
+        CHECK (NULLIF(specifications->>'$.max_gpu_length_mm', 'null') >= 0),
+    CONSTRAINT chk_components_capacity_gb_nonnegative
+        CHECK (NULLIF(specifications->>'$.capacity_gb', 'null') >= 0),
+    CONSTRAINT chk_components_modules_count_nonnegative
+        CHECK (NULLIF(specifications->>'$.modules_count', 'null') >= 0),
+    CONSTRAINT chk_components_frequency_mhz_nonnegative
+        CHECK (NULLIF(specifications->>'$.frequency_mhz', 'null') >= 0),
+    CONSTRAINT chk_components_memory_slots_nonnegative
+        CHECK (NULLIF(specifications->>'$.memory_slots', 'null') >= 0),
+    CONSTRAINT chk_components_max_memory_gb_nonnegative
+        CHECK (NULLIF(specifications->>'$.max_memory_gb', 'null') >= 0),
+    CONSTRAINT chk_components_max_memory_frequency_mhz_nonnegative
+        CHECK (NULLIF(specifications->>'$.max_memory_frequency_mhz', 'null') >= 0),
     CONSTRAINT fk_components_category
         FOREIGN KEY (category_id) REFERENCES component_categories (category_id)
         ON UPDATE CASCADE ON DELETE RESTRICT
