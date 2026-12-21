@@ -136,6 +136,11 @@ main :is(input:not([type="range"]), select), .cp-search input {
   transition: color 160ms, background-color 160ms, border-color 180ms, box-shadow 200ms, transform 200ms ease-out;
 }
 
+/* Контур скруглённого значка внутри квадратного изображения ComPick. */
+.cp-brand img {
+  clip-path: inset(14% 14% 15% round 17%);
+}
+
 .cp-icon svg, .cp-brand img, .cp-primary svg, .cp-feature svg, .cp-card img {
   transition: transform 200ms ease-out;
 }
