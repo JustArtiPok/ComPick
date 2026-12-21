@@ -1,5 +1,5 @@
 -- ============================================================
--- Конфигуратор ПК: схема БД для MySQL 8.0+
+-- Конфигуратор ПК: схема БД для MySQL 8.0.16+
 -- ============================================================
 -- Файл проекта команды. DROP-ы добавлены, чтобы схему можно было
 -- пересоздавать при разработке (python db/seed.py --schema).
@@ -99,6 +99,7 @@ CREATE TABLE store_offers (
     PRIMARY KEY (offer_id),
     KEY idx_store_offers_component (component_id),
     KEY idx_store_offers_store (store_id),
+    CONSTRAINT chk_store_offers_price_nonnegative CHECK (price >= 0),
     CONSTRAINT fk_store_offers_component
         FOREIGN KEY (component_id) REFERENCES components (component_id)
         ON UPDATE CASCADE ON DELETE CASCADE,
@@ -118,6 +119,7 @@ CREATE TABLE offer_price_history (
     recorded_at   DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (history_id),
     KEY idx_offer_price_history_offer_time (offer_id, recorded_at),
+    CONSTRAINT chk_offer_price_history_price_nonnegative CHECK (price >= 0),
     CONSTRAINT fk_offer_price_history_offer
         FOREIGN KEY (offer_id) REFERENCES store_offers (offer_id)
         ON UPDATE CASCADE ON DELETE CASCADE
