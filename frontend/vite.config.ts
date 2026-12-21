@@ -69,7 +69,8 @@ function backendDevServer(): Plugin {
 }
 
 export default defineConfig({
-  base: "./",
+  // При перезагрузке вложенных страниц на Vercel ресурсы нужны от корня сайта.
+  base: process.env.VERCEL ? "/" : "./",
   plugins: [backendDevServer(), inspectAttr(), react()],
   server: {
     port: 3000,
