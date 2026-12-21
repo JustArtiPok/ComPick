@@ -18,6 +18,28 @@ import type {
   Component,
 } from '@/types/api'
 
+type Notice = {
+  kind: 'success' | 'warning' | 'error'
+  text: string
+}
+
+const noticeColors = {
+  success: 'bg-[#E7F6EC] text-[#1E8E4B]',
+  warning: 'bg-[#FFF6E5] text-[#8A5200]',
+  error: 'bg-[#FDECEA] text-[#B3261E]',
+}
+
+function BuildNotice({ notice }: { notice: Notice }) {
+  return (
+    <p
+      role={notice.kind === 'error' ? 'alert' : 'status'}
+      className={`mt-4 rounded-lg px-3 py-2 text-sm ${noticeColors[notice.kind]}`}
+    >
+      {notice.text}
+    </p>
+  )
+}
+
 interface RejectedItem {
   component: Component
   warnings: CompatibilityWarning[]
@@ -98,7 +120,7 @@ export default function Configurator() {
   const [orderOpen, setOrderOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   const [fatal, setFatal] = useState<string | null>(null)
   const [isRecommending, setIsRecommending] = useState(false)
   const { user } = useAuth()
@@ -165,7 +187,7 @@ export default function Configurator() {
           if (recommendationVersion.current !== version) return
           setRecommendationFailed(false)
           setBuild(response.build)
-          setNotice(response.message ?? null)
+          setNotice(response.message ? { kind: 'warning', text: response.message } : null)
         })
         .catch(() => {
           if (recommendationVersion.current === version) {
@@ -225,7 +247,7 @@ export default function Configurator() {
         }
       }
     } catch {
-      setNotice('Сервер недоступен — действие не выполнено.')
+      setNotice({ kind: 'error', text: 'Сервер недоступен — действие не выполнено.' })
     }
   }
 
@@ -285,22 +307,24 @@ export default function Configurator() {
       return
     }
     if (componentIdsForSave().length === 0) {
-      setNotice('Сборка пуста — сначала добавьте детали.')
+      setNotice({ kind: 'warning', text: 'Сборка пуста — сначала добавьте детали.' })
       return
     }
     setSaveName(`Сборка от ${new Date().toLocaleDateString('ru-RU')}`)
+    if (notice?.kind === 'error') setNotice(null)
     setSaveOpen(true)
   }
 
   async function handleSave() {
     if (!build || !user || !saveName.trim()) return
+    setNotice(null)
     setSaving(true)
     try {
       await api.saveMyBuild(saveName.trim(), componentIdsForSave(), budget)
       setSaveOpen(false)
-      setNotice(`Сборка «${saveName.trim()}» сохранена в личном кабинете.`)
+      setNotice({ kind: 'success', text: `Сборка «${saveName.trim()}» сохранена в личном кабинете.` })
     } catch {
-      setNotice('Не удалось сохранить — сервер недоступен.')
+      setNotice({ kind: 'error', text: 'Не удалось сохранить — сервер недоступен.' })
     } finally {
       setSaving(false)
     }
@@ -579,11 +603,7 @@ export default function Configurator() {
           retry={() => setRetryNumber((value) => value + 1)}
         />
       )}
-      {notice && !isRecommending && (
-        <p role="status" className="mt-4 rounded-lg bg-[#E7F6EC] px-3 py-2 text-sm text-[#1E8E4B]">
-          {notice}
-        </p>
-      )}
+      {notice && !isRecommending && !saveOpen && <BuildNotice notice={notice} />}
 
       {isRecommending ? <BuildRowsSkeleton /> : (
       <div className="cp-loaded mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -1030,6 +1050,7 @@ export default function Configurator() {
               placeholder="Например, Игровой ПК"
               className="mt-2 w-full rounded-lg border border-[#E8E9EE] px-3 py-2.5 text-sm outline-none focus:border-[#2E44D6]"
             />
+            {notice?.kind === 'error' && <BuildNotice notice={notice} />}
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
