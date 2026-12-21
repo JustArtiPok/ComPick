@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { BuildCardsSkeleton, LoadingError } from '@/components/LoadingViews'
+import { useResource } from '@/lib/useResource'
 import { Link, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
 import { moveCardLight } from '@/lib/cardLight'
@@ -9,19 +11,13 @@ import type { SavedBuild } from '@/types/api'
 export default function Account() {
   const { user, ready, logout } = useAuth()
   const navigate = useNavigate()
-  const [builds, setBuilds] = useState<SavedBuild[] | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-
-  const load = useCallback(() => {
-    api.listMyBuilds()
-      .then((r) => setBuilds(r.items))
-      .catch(() => setBuilds([]))
-  }, [])
+  const { data, failed, retry } = useResource(user ? api.listMyBuilds : null)
+  const builds = data?.items
 
   useEffect(() => {
     if (ready && !user) navigate('/login', { state: { next: '/account' }, replace: true })
-    if (user) load()
-  }, [user, ready, navigate, load])
+  }, [user, ready, navigate])
 
   async function openInConfigurator(saved: SavedBuild) {
     // Материализуем сохранённую сборку через обычные эндпоинты конфигуратора
@@ -37,10 +33,10 @@ export default function Account() {
   async function handleDelete(id: number) {
     await api.deleteMyBuild(id)
     setNotice('Сборка удалена.')
-    load()
+    retry()
   }
 
-  if (!user) return null
+  if (!user) return <main className="mx-auto max-w-6xl px-4 py-8"><BuildCardsSkeleton saved /></main>
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-8">
@@ -65,8 +61,10 @@ export default function Account() {
       )}
 
       <h2 className="mt-8 text-lg font-semibold text-[#16181D]">Мои сборки</h2>
-      {builds === null ? (
-        <p className="mt-4 text-sm text-[#6B6F7B]">Загружаем…</p>
+      {failed ? (
+        <LoadingError message="Не удалось загрузить сохранённые сборки." retry={retry} />
+      ) : !builds ? (
+        <BuildCardsSkeleton saved />
       ) : builds.length === 0 ? (
         <div className="mt-4 rounded-2xl border border-dashed border-[#E8E9EE] p-8 text-center">
           <p className="text-sm text-[#6B6F7B]">Пока пусто. Соберите ПК и нажмите «Сохранить».</p>
@@ -78,7 +76,7 @@ export default function Account() {
           </Link>
         </div>
       ) : (
-        <ul className="mt-4 grid gap-4 md:grid-cols-2">
+        <ul className="cp-loaded mt-4 grid gap-4 md:grid-cols-2">
           {builds.map((b) => (
             <li key={b.id} onPointerMove={moveCardLight} className="cp-card rounded-2xl border border-[#E8E9EE] bg-white p-5">
               <div className="flex items-start justify-between gap-3">

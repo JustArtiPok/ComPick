@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
+import { BuildRowsSkeleton, ConfiguratorSkeleton, LoadingError, PriceSkeleton } from '@/components/LoadingViews'
+import { useComponentDetail } from '@/lib/useResource'
 import { moveCardLight } from '@/lib/cardLight'
 import { useAuth } from '@/lib/auth'
 import CategoryIcon from '@/components/CategoryIcon'
@@ -90,7 +92,9 @@ export default function Configurator() {
     () => (location.state as { rejected?: Partial<Record<Category, RejectedItem>> } | null)?.rejected ?? {},
   )
   const [alternatives, setAlternatives] = useState<Partial<Record<Category, Alternative[]>>>({})
-  const [pricePanel, setPricePanel] = useState<Component | null>(null)
+  const [selectedPriceId, showPrices] = useState<string>()
+  const [recommendationFailed, setRecommendationFailed] = useState(false)
+  const [retryNumber, setRetryNumber] = useState(0)
   const [orderOpen, setOrderOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
@@ -146,7 +150,8 @@ export default function Configurator() {
   }, [purposes, budget])
 
   const buildId = build?.id
-  useEffect(() => {
+  // Скрываем предыдущий расчёт до отрисовки уже изменённых параметров.
+  useLayoutEffect(() => {
     if (!buildId || purposes.length === 0) return
     if (skipInitialRecommendation.current) {
       skipInitialRecommendation.current = false
@@ -158,12 +163,14 @@ export default function Configurator() {
       api.recommendForBuild(buildId, purposes, budget, lockedComponentIds, memoryCapacityGb)
         .then((response) => {
           if (recommendationVersion.current !== version) return
+          setRecommendationFailed(false)
           setBuild(response.build)
           setNotice(response.message ?? null)
         })
         .catch(() => {
           if (recommendationVersion.current === version) {
-            setNotice('Не удалось обновить подбор. Текущая сборка сохранена — попробуйте ещё раз.')
+            setRecommendationFailed(true)
+            setNotice(null)
           }
         })
         .finally(() => {
@@ -174,14 +181,14 @@ export default function Configurator() {
       window.clearTimeout(timer)
       if (recommendationVersion.current === version) recommendationVersion.current += 1
     }
-  }, [buildId, purposes, budget, lockedComponentIds, memoryCapacityGb])
+  }, [buildId, purposes, budget, lockedComponentIds, memoryCapacityGb, retryNumber])
 
-  // Панель цен по умолчанию — первая деталь сборки
-  useEffect(() => {
-    if (!build || pricePanel) return
-    const first = Object.values(build.items)[0]?.component
-    if (first) api.componentDetail(first.id).then(setPricePanel).catch(() => {})
-  }, [build, pricePanel])
+  // После пересчёта выбранной детали может уже не быть в сборке.
+  const parts = [...Object.values(build?.items ?? {}), ...(build?.storage_items ?? [])]
+  const priceId = parts.find((part) => part?.component.id === selectedPriceId)?.component.id
+    ?? parts[0]?.component.id
+  const prices = useComponentDetail(priceId)
+  const pricePanel = prices.data
 
   // Альтернативы проверяются на backend одним запросом, без временных сборок.
   async function probeAlternatives(current: Build, category: Category, excludeId: string) {
@@ -299,10 +306,6 @@ export default function Configurator() {
     }
   }
 
-  function showPrices(componentId: string) {
-    api.componentDetail(componentId).then(setPricePanel).catch(() => {})
-  }
-
   const cpu = build?.items.processor?.component
   const mb = build?.items.motherboard?.component
   const ram = build?.items.memory?.component
@@ -339,7 +342,7 @@ export default function Configurator() {
   }
 
   if (!build) {
-    return <main className="mx-auto w-full max-w-6xl px-4 py-16 text-sm text-[#6B6F7B]">Загружаем сборку…</main>
+    return <ConfiguratorSkeleton />
   }
 
   const total = build.total_price ?? 0
@@ -452,13 +455,14 @@ export default function Configurator() {
           <button
             type="button"
             onClick={openSaveDialog}
-            disabled={saving}
-            className="cp-action rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8] focus-visible:outline-2 focus-visible:outline-[#2E44D6]"
+            disabled={saving || isRecommending}
+            className="cp-action disabled:opacity-60 rounded-lg border border-[#E8E9EE] px-4 py-2 text-sm font-medium text-[#16181D] hover:bg-[#F5F6F8] focus-visible:outline-2 focus-visible:outline-[#2E44D6]"
           >
             {saving ? 'Сохраняем…' : user ? 'Сохранить' : 'Войти и сохранить'}
           </button>
           <button
             type="button"
+            disabled={isRecommending}
             onClick={() => setOrderOpen(true)}
             className="cp-action rounded-lg bg-[#2E44D6] px-4 py-2 text-sm font-semibold text-white hover:bg-[#2539B8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2E44D6]"
           >
@@ -569,15 +573,22 @@ export default function Configurator() {
         )}
       </details>
 
-      {notice && (
+      {recommendationFailed && !isRecommending && (
+        <LoadingError
+          message="Не удалось обновить подбор. Показана предыдущая сборка."
+          retry={() => setRetryNumber((value) => value + 1)}
+        />
+      )}
+      {notice && !isRecommending && (
         <p role="status" className="mt-4 rounded-lg bg-[#E7F6EC] px-3 py-2 text-sm text-[#1E8E4B]">
           {notice}
         </p>
       )}
 
-      <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      {isRecommending ? <BuildRowsSkeleton /> : (
+      <div className="cp-loaded mt-6 grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         {/* Левая колонка — строки сборки */}
-        <div className="min-w-0 space-y-3" aria-busy={isRecommending}>
+        <div className="min-w-0 space-y-3">
           {BUILD_CATEGORIES.map((cat) => {
             const item = build.items[cat]
             const bad = rejected[cat]
@@ -935,8 +946,10 @@ export default function Configurator() {
             )}
           </div>
 
+          {prices.loading && <PriceSkeleton />}
+          {prices.failed && <LoadingError message="Не удалось получить цены." retry={prices.retry} />}
           {pricePanel?.offers && pricePanel.offers.length > 0 && (
-            <div className="rounded-xl border border-[#E8E9EE] bg-white p-5">
+            <div key={pricePanel.id} className="cp-loaded rounded-xl border border-[#E8E9EE] bg-white p-5">
               <h2 className="text-sm font-semibold text-[#16181D]">Цены: {pricePanel.name}</h2>
               <ul className="mt-3 space-y-2 text-sm">
                 {[...pricePanel.offers]
@@ -990,6 +1003,7 @@ export default function Configurator() {
           )}
         </aside>
       </div>
+      )}
 
       {/* Название сохраняемой сборки */}
       {saveOpen && (

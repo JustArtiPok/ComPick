@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { api } from '@/lib/api'
+import { DetailSkeleton, LoadingError } from '@/components/LoadingViews'
+import { useComponentDetail } from '@/lib/useResource'
 import { CATEGORY_LABEL, formatPrice } from '@/lib/labels'
 import { COMPONENT_GUIDES } from '@/lib/componentGuides'
 import ComponentImage from '@/components/ComponentImage'
@@ -59,35 +59,24 @@ function updatedLabel(o: { updated_at: string; is_stale: boolean; is_demo: boole
 
 export default function ComponentDetail() {
   const { id } = useParams<{ id: string }>()
-  const [item, setItem] = useState<Component | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const { data: item, failed, retry } = useComponentDetail(id)
 
-  useEffect(() => {
-    if (!id) return
-    api
-      .componentDetail(id)
-      .then(setItem)
-      .catch(() => setError('Деталь не найдена или сервер недоступен.'))
-  }, [id])
-
-  if (error) {
+  if (!id || failed) {
     return (
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <p role="alert" className="rounded-lg bg-[#FDECEA] px-3 py-2 text-sm text-[#B3261E]">{error}</p>
+        <LoadingError message="Деталь не найдена или сервер недоступен." retry={retry} />
         <Link to="/catalog" className="cp-link mt-4 inline-block text-sm text-[#2E44D6] hover:underline">
           ← Назад в каталог
         </Link>
       </main>
     )
   }
-  if (!item) {
-    return <main className="mx-auto max-w-6xl px-4 py-8 text-sm text-[#6B6F7B]">Загружаем…</main>
-  }
+  if (!item) return <DetailSkeleton />
 
   const offers = [...(item.offers ?? [])].sort((a, b) => a.price - b.price)
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
+    <main className="cp-loaded mx-auto max-w-6xl px-4 py-8">
       <nav className="text-sm text-[#6B6F7B]" aria-label="Хлебные крошки">
         <Link to="/catalog" className="cp-link hover:text-[#16181D]">Каталог</Link>
         {' / '}

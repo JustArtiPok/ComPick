@@ -51,7 +51,7 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
       const text = await res.text()
       throw new Error(`${res.status}: ${text}`)
     }
-    return res.json() as Promise<T>
+    return await res.json() as T
   } finally {
     window.clearTimeout(timeout)
     externalSignal?.removeEventListener('abort', abort)
@@ -70,20 +70,20 @@ export const api = {
     )
   },
 
-  componentDetail(id: string) {
-    return request<Component>(`/api/components/${id}`)
+  componentDetail(id: string, signal?: AbortSignal) {
+    return request<Component>(`/api/components/${id}`, { signal })
   },
 
-  listProfiles() {
-    return request<UsageProfile[]>('/api/profiles')
+  listProfiles(signal?: AbortSignal) {
+    return request<UsageProfile[]>('/api/profiles', { signal })
   },
 
   createBuild() {
     return request<Build>('/api/builds', { method: 'POST' })
   },
 
-  getBuild(id: string) {
-    return request<Build>(`/api/builds/${id}`)
+  getBuild(id: string, signal?: AbortSignal) {
+    return request<Build>(`/api/builds/${id}`, { signal })
   },
 
   setBuildComponents(buildId: string, componentIds: string[]) {
@@ -93,10 +93,10 @@ export const api = {
     })
   },
 
-  listBuildCandidates(buildId: string, category: Category) {
+  listBuildCandidates(buildId: string, category: Category, signal?: AbortSignal) {
     return request<{
       items: { component: Component; compat: 'ok' | 'unknown' | 'bad'; compatibility: CompatibilityResult }[]
-    }>(`/api/builds/${buildId}/candidates/${category}`)
+    }>(`/api/builds/${buildId}/candidates/${category}`, { signal })
   },
 
   addComponent(buildId: string, componentId: string) {
@@ -121,11 +121,12 @@ export const api = {
     })
   },
 
-  recommendByPurpose(purpose: string | string[], budget?: number, priorities?: Category[]) {
+  recommendByPurpose(purpose: string | string[], budget?: number, priorities?: Category[], signal?: AbortSignal) {
     const purposes = Array.isArray(purpose) ? purpose : [purpose]
     return request<{ purpose: string; purposes: string[]; message?: string; items: Recommendation[] }>(
       '/api/recommendations/purpose',
       {
+        signal,
         method: 'POST',
         body: JSON.stringify({
           purposes,
@@ -180,8 +181,8 @@ export const api = {
     return request<User>('/api/auth/me')
   },
 
-  listMyBuilds() {
-    return request<{ items: SavedBuild[] }>('/api/me/builds')
+  listMyBuilds(signal?: AbortSignal) {
+    return request<{ items: SavedBuild[] }>('/api/me/builds', { signal })
   },
 
   saveMyBuild(name: string, componentIds: string[], targetBudget?: number) {

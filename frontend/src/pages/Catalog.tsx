@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
+import { useResource } from '@/lib/useResource'
+import { LoadingError } from '@/components/LoadingViews'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '@/lib/api'
 import { moveCardLight } from '@/lib/cardLight'
@@ -26,13 +28,26 @@ function freshness(c: Component) {
     : { label: 'Актуально', cls: 'bg-[#E7F6EC] text-[#1E8E4B]' }
 }
 
+const EMPTY_ITEMS: Component[] = []
+
 function CatalogSkeleton() {
   return (
-    <div aria-label="Загружаем новую категорию" className="mt-4 grid gap-4 md:grid-cols-2">
+    <div className="mt-3 grid gap-4 xl:grid-cols-2" aria-hidden="true">
       {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="flex gap-4 rounded-xl border border-[#E8E9EE] p-4">
-          <Skeleton className="h-20 w-20 shrink-0" />
-          <div className="w-full space-y-3"><Skeleton className="h-5 w-4/5" /><Skeleton className="h-4 w-full" /><Skeleton className="h-6 w-28" /></div>
+        <div key={index} className="min-w-0 rounded-xl border border-[#E8E9EE] p-4">
+          <div className="flex items-start gap-3">
+            <Skeleton className="size-20 shrink-0 sm:size-24" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-5 w-11/12" />
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-6 w-1/2" />
+              <Skeleton className="h-4 w-2/5" />
+            </div>
+          </div>
+          <div className="mt-3 border-t border-[#F0F1F4] pt-2">
+            <Skeleton className="my-3.5 h-4 w-3/4" />
+          </div>
+          <Skeleton className="mt-5 h-11 w-full rounded-lg" />
         </div>
       ))}
     </div>
@@ -56,36 +71,13 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
   const [maxPrice, setMaxPrice] = useState('')
   const [sort, setSort] = useState('price-asc')
   const [specFilter, setSpecFilter] = useState('')
-  const [items, setItems] = useState<Component[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [retryKey, setRetryKey] = useState(0)
-
-  useEffect(() => {
-    const controller = new AbortController()
-    queueMicrotask(() => {
-      if (controller.signal.aborted) return
-      setItems([])
-      setError(null)
-      setLoading(true)
-    })
-    api.listComponents({ category: tab }, controller.signal)
-      .then((response) => { if (!controller.signal.aborted) setItems(response.items) })
-      .catch(() => {
-        if (!controller.signal.aborted) setError('Не удалось загрузить детали. Проверьте соединение и повторите запрос.')
-      })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
-  }, [tab, retryKey])
+  const load = useCallback((signal: AbortSignal) => api.listComponents({ category: tab }, signal), [tab])
+  const { data, loading, failed, retry } = useResource(load)
+  const items = data?.items ?? EMPTY_ITEMS
 
   function changeCategory(category: Category) {
     setTab(category)
-    setQ('')
-    setBrand('')
-    setMinPrice('')
-    setMaxPrice('')
-    setSpecFilter('')
-    setSort('price-asc')
+    resetFilters()
   }
 
   function resetFilters() {
@@ -195,16 +187,15 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
             </label>
           </div>
 
-          {error && (
-            <div role="alert" className="mt-4 rounded-lg bg-[#FDECEA] px-3 py-3 text-sm text-[#B3261E]">
-              <p>{error}</p>
-              <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="cp-action mt-2 min-h-11 rounded-lg border border-[#B3261E] px-3 py-2 font-medium hover:bg-white">Повторить</button>
-            </div>
+          {failed && <LoadingError message="Не удалось загрузить детали. Проверьте соединение и повторите запрос." retry={retry} />}
+          {!failed && (
+            <p className="mt-4 text-sm text-[#6B6F7B]" aria-live="polite">
+              {loading ? 'Загружаем модели…' : `Найдено моделей: ${visible.length}`}
+            </p>
           )}
-          <p className="mt-4 text-sm text-[#6B6F7B]" aria-live="polite">{loading ? 'Загружаем модели…' : `Найдено моделей: ${visible.length}`}</p>
 
-          {loading ? <CatalogSkeleton /> : !error ? (
-            <ul className="mt-3 grid gap-4 xl:grid-cols-2">
+          {loading ? <CatalogSkeleton /> : !failed ? (
+            <ul className="cp-loaded mt-3 grid gap-4 xl:grid-cols-2">
               {visible.map((component) => {
                 const status = freshness(component)
                 const isSingleModule = component.category === 'memory' && (component.modules_count ?? 1) === 1

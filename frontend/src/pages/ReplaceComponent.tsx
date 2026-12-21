@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useCallback, useMemo, useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { useResource } from '@/lib/useResource'
+import { LoadingError } from '@/components/LoadingViews'
 import { api } from '@/lib/api'
 import { CATEGORY_LABEL, formatPrice, specLine } from '@/lib/labels'
 import ComponentImage from '@/components/ComponentImage'
@@ -37,58 +39,53 @@ function compatLabel(compat: Compat) {
 
 function CandidatesSkeleton() {
   return (
-    <div className="mt-4 divide-y divide-[#F0F1F4]" aria-label="Проверяем совместимость деталей">
+    <div role="status" className="mt-4 divide-y divide-[#F0F1F4]">
+      <span className="sr-only">Проверяем совместимость деталей…</span>
+      <Skeleton className="mb-4 h-5 w-48 max-w-full" />
       {Array.from({ length: 5 }, (_, index) => (
         <div key={index} className="grid gap-3 py-4 lg:grid-cols-[1.3fr_0.9fr_0.9fr_0.6fr_auto] lg:items-center">
-          <Skeleton className="h-5 w-4/5" />
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-5 w-20" />
-          <Skeleton className="h-11 w-32" />
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-16 shrink-0" />
+            <div className="flex-1 space-y-2"><Skeleton className="h-4" /><Skeleton className="h-4 w-2/3" /></div>
+          </div>
+          <Skeleton className="h-5 w-24 max-w-full" />
+          <Skeleton className="h-5 w-20 max-w-full" />
+          <Skeleton className="h-4 w-16 max-w-full" />
+          <div className="flex gap-2"><Skeleton className="h-11 w-24" /><Skeleton className="h-11 w-24" /></div>
         </div>
       ))}
     </div>
   )
 }
 
+const EMPTY_CANDIDATES: Candidate[] = []
+
 export default function ReplaceComponent() {
   const { category } = useParams<{ category: Category }>()
+  const buildId = sessionStorage.getItem('compick.buildId')
+  if (!category || !buildId) return <Navigate to="/configurator" replace />
+  return <Replacement key={category} category={category} buildId={buildId} />
+}
+
+function Replacement({ category, buildId }: { category: Category; buildId: string }) {
   const navigate = useNavigate()
-  const [build, setBuild] = useState<Build | null>(null)
-  const [candidates, setCandidates] = useState<Candidate[]>([])
   const [onlyFitting, setOnlyFitting] = useState(true)
   const [compareIds, setCompareIds] = useState<string[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const [retryKey, setRetryKey] = useState(0)
+  const load = useCallback(async (signal: AbortSignal) => {
+    const [build, response] = await Promise.all([
+      api.getBuild(buildId, signal),
+      api.listBuildCandidates(buildId, category, signal),
+    ])
+    return { build, candidates: response.items }
+  }, [buildId, category])
+  const { data, loading, failed, retry } = useResource(load)
+  const build = data?.build
+  const candidates: Candidate[] = data?.candidates ?? EMPTY_CANDIDATES
+  const error = failed ? 'Не удалось получить варианты. Проверьте соединение и повторите запрос.' : actionError
 
-  useEffect(() => {
-    const buildId = sessionStorage.getItem('compick.buildId')
-    if (!buildId || !category) {
-      navigate('/configurator')
-      return
-    }
-    setBuild(null)
-    setCandidates([])
-    setCompareIds([])
-    setError(null)
-    setLoading(true)
-    ;(async () => {
-      try {
-        const currentBuild = await api.getBuild(buildId)
-        setBuild(currentBuild)
-        const response = await api.listBuildCandidates(buildId, category)
-        setCandidates(response.items)
-      } catch {
-        setError('Не удалось получить варианты. Проверьте соединение и повторите запрос.')
-      } finally {
-        setLoading(false)
-      }
-    })()
-  }, [category, navigate, retryKey])
-
-  const currentItem = build?.items[category as Category]
+  const currentItem = build?.items[category]
   const isMultiStorage = category === 'storage'
   const visible = useMemo(
     () => (onlyFitting ? candidates.filter((candidate) => candidate.compat !== 'bad') : candidates),
@@ -99,7 +96,7 @@ export default function ReplaceComponent() {
     .filter((candidate): candidate is Candidate => Boolean(candidate))
 
   async function choose(candidate: Candidate) {
-    if (!build || !category || candidate.compat === 'bad') return
+    if (!build || candidate.compat === 'bad') return
     setBusy(true)
     try {
       const response = await api.addComponent(build.id, candidate.component.id)
@@ -111,7 +108,7 @@ export default function ReplaceComponent() {
         })
       }
     } catch {
-      setError('Сервер недоступен — деталь не заменена. Текущая сборка сохранена.')
+      setActionError('Сервер недоступен — деталь не заменена. Текущая сборка сохранена.')
       setBusy(false)
     }
   }
@@ -123,8 +120,6 @@ export default function ReplaceComponent() {
     })
   }
 
-  if (!category) return null
-
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
       <nav className="text-sm text-[#6B6F7B]" aria-label="Хлебные крошки">
@@ -135,7 +130,7 @@ export default function ReplaceComponent() {
         {CATEGORY_LABEL[category]}
       </h1>
       <p className="mt-2 text-sm leading-6 text-[#6B6F7B]">
-        Совместимость проверена с вашей сборкой. Можно сравнить две детали перед заменой.
+        {loading ? 'Проверяем совместимость деталей…' : failed ? 'Проверка совместимости не завершена.' : 'Совместимость проверена с вашей сборкой. Можно сравнить две детали перед заменой.'}
       </p>
 
       <div className="mt-6 grid min-w-0 gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">
@@ -161,9 +156,9 @@ export default function ReplaceComponent() {
                 Итого {formatPrice(build.total_price)}
               </p>
             </>
-          ) : (
+          ) : loading ? (
             <Skeleton className="mt-3 h-24 w-full" />
-          )}
+          ) : <p className="mt-3 text-sm text-[#6B6F7B]">Данные недоступны</p>}
         </aside>
 
         <section className="min-w-0 rounded-2xl border border-[#E8E9EE] bg-white p-4 sm:p-5" aria-busy={loading}>
@@ -191,19 +186,14 @@ export default function ReplaceComponent() {
           </div>
 
           {error && (
-            <div role="alert" className="mt-4 rounded-lg bg-[#FDECEA] px-3 py-3 text-sm text-[#B3261E]">
-              <p>{error}</p>
-              <button
-                type="button"
-                onClick={() => setRetryKey((value) => value + 1)}
-                className="cp-action mt-2 min-h-11 rounded-lg border border-[#B3261E] px-3 py-2 font-medium hover:bg-white"
-              >
-                Повторить
-              </button>
-            </div>
+            <LoadingError message={error} retry={() => {
+              setCompareIds([])
+              setActionError(null)
+              retry()
+            }} />
           )}
 
-          {loading ? <CandidatesSkeleton /> : (
+          {loading ? <CandidatesSkeleton /> : !failed && (
             <>
               <p className="mt-4 text-xs leading-5 text-[#6B6F7B]">
                 Для сравнения выбрано: {compareIds.length} из 2
@@ -242,7 +232,7 @@ export default function ReplaceComponent() {
                 <span />
               </div>
 
-              <ul className="divide-y divide-[#F0F1F4]">
+              <ul className="cp-loaded divide-y divide-[#F0F1F4]">
                 {visible.map((candidate) => {
                   const isCurrent = !isMultiStorage && candidate.component.id === currentItem?.component.id
                   const delta =

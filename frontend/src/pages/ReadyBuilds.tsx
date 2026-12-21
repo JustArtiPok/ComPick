@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { BuildCardsSkeleton, LoadingError } from '@/components/LoadingViews'
+import { useResource } from '@/lib/useResource'
 import { useNavigate } from 'react-router'
 import { api } from '@/lib/api'
 import { moveCardLight } from '@/lib/cardLight'
@@ -18,38 +20,28 @@ interface Card {
   rec: Recommendation
 }
 
+async function loadBuilds(profiles: UsageProfile[], signal: AbortSignal) {
+  const responses = await Promise.all(profiles.map((profile) =>
+    api.recommendByPurpose(profile.name, BUDGETS[profile.name] ?? 80_000, undefined, signal),
+  ))
+  const cards: Card[] = []
+  responses.forEach(({ items }, index) => {
+    if (items.length) cards.push({ profile: profiles[index], rec: items[0] })
+  })
+  return cards
+}
+
 export default function ReadyBuilds() {
   const navigate = useNavigate()
-  const [profiles, setProfiles] = useState<UsageProfile[]>([])
   const [filter, setFilter] = useState('all')
-  const [cards, setCards] = useState<Card[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    ;(async () => {
-      try {
-        const list = await api.listProfiles()
-        setProfiles(list)
-        // Подборы независимы, поэтому выполняются параллельно; backend кэширует варианты.
-        const responses = await Promise.all(
-          list.map(async (profile) => ({
-            profile,
-            response: await api.recommendByPurpose(profile.name, BUDGETS[profile.name] ?? 80_000),
-          })),
-        )
-        const out: Card[] = []
-        for (const { profile, response } of responses) {
-          if (response.items.length > 0) out.push({ profile, rec: response.items[0] })
-        }
-        setCards(out)
-      } catch {
-        setError('Не удалось загрузить готовые сборки. Проверьте соединение и повторите попытку.')
-      } finally {
-        setLoading(false)
-      }
-    })()
-  }, [])
+  const profilesRequest = useResource(api.listProfiles)
+  const profiles = profilesRequest.data
+  const load = useCallback((signal: AbortSignal) => loadBuilds(profiles ?? [], signal), [profiles])
+  const buildsRequest = useResource(profiles ? load : null)
+  const cards = buildsRequest.data ?? []
+  const loading = profilesRequest.loading || buildsRequest.loading
+  const failed = profilesRequest.failed || buildsRequest.failed
+  const retry = profilesRequest.failed ? profilesRequest.retry : buildsRequest.retry
 
   async function openInConfigurator(card: Card) {
     const build = await api.createBuild()
@@ -90,7 +82,7 @@ export default function ReadyBuilds() {
         >
           Все
         </button>
-        {profiles.map((p) => (
+        {profiles?.map((p) => (
           <button
             key={p.id}
             type="button"
@@ -107,16 +99,12 @@ export default function ReadyBuilds() {
         ))}
       </div>
 
-      {error && (
-        <p role="alert" className="mt-4 rounded-lg bg-[#FDECEA] px-3 py-2 text-sm text-[#B3261E]">
-          {error}
-        </p>
-      )}
-      {loading && <p className="mt-8 text-sm text-[#6B6F7B]">Подбираем сборки…</p>}
+      {failed && <LoadingError message="Не удалось загрузить готовые сборки. Проверьте соединение и повторите попытку." retry={retry} />}
+      {loading && <BuildCardsSkeleton />}
 
       <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {visible.map((card) => (
-          <article key={card.profile.id} onPointerMove={moveCardLight} className="cp-card rounded-2xl border border-[#E8E9EE] bg-white p-5">
+          <article key={card.profile.id} onPointerMove={moveCardLight} className="cp-loaded cp-card rounded-2xl border border-[#E8E9EE] bg-white p-5">
             <h2 className="text-base font-semibold text-[#16181D]">
               Сборка: {capitalize(card.profile.name)}
             </h2>
@@ -140,7 +128,7 @@ export default function ReadyBuilds() {
             </button>
           </article>
         ))}
-        {!loading && visible.length === 0 && !error && (
+        {!loading && visible.length === 0 && !failed && (
           <p className="text-sm text-[#9AA0AB]">Под это назначение сборок не нашлось.</p>
         )}
       </div>

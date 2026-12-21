@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Menu, Search, UserRound, X } from 'lucide-react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import ComponentImage from '@/components/ComponentImage'
+import { LoadingError } from '@/components/LoadingViews'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { api } from '@/lib/api'
 import { formatPrice } from '@/lib/labels'
@@ -16,6 +18,7 @@ const NAV = [
 
 function SearchSuggestions({ query }: { query: string }) {
   const [items, setItems] = useState<Component[] | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
@@ -29,15 +32,33 @@ function SearchSuggestions({ query }: { query: string }) {
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [query])
+  }, [query, attempt])
 
-  if (failed) return <p role="alert" className="mt-3 text-sm">Не удалось загрузить подсказки.</p>
-  if (!items || !items.length) {
-    return <p role="status" className="mt-3 text-sm">{items ? 'Ничего не найдено' : 'Ищем…'}</p>
+  if (failed) {
+    return <LoadingError message="Не удалось загрузить подсказки." retry={() => {
+      setFailed(false)
+      setAttempt((value) => value + 1)
+    }} />
   }
+  if (!items) {
+    return (
+      <div role="status" className="mt-2">
+        <span className="sr-only">Ищем комплектующие…</span>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-3 p-2">
+            <Skeleton className="size-11 shrink-0" />
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-5/6" /><Skeleton className="h-3 w-1/3" />
+            </div>
+          </div>
+        ))}
+      </div>
+    )
+  }
+  if (!items.length) return <p role="status" className="mt-3 text-sm">Ничего не найдено</p>
 
   return (
-    <ul className="mt-2">
+    <ul className="cp-loaded mt-2">
       {items.map((item) => (
         <li key={item.id}>
           <Link to={`/catalog/${item.id}`} className="cp-suggestion flex items-center gap-3 rounded-lg p-2 text-sm hover:bg-[#eeebf8] focus-visible:outline-[#6246d8]">
