@@ -73,17 +73,20 @@ function Replacement({ category, buildId }: { category: Category; buildId: strin
   const [compareIds, setCompareIds] = useState<string[]>([])
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const load = useCallback(async (signal: AbortSignal) => {
-    const [build, response] = await Promise.all([
-      api.getBuild(buildId, signal),
-      api.listBuildCandidates(buildId, category, signal),
-    ])
-    return { build, candidates: response.items }
-  }, [buildId, category])
-  const { data, loading, failed, retry } = useResource(load)
-  const build = data?.build
-  const candidates: Candidate[] = data?.candidates ?? EMPTY_CANDIDATES
-  const error = failed ? 'Не удалось получить варианты. Проверьте соединение и повторите запрос.' : actionError
+  const loadBuild = useCallback((signal: AbortSignal) => api.getBuild(buildId, signal), [buildId])
+  const buildRequest = useResource(loadBuild)
+  const build = buildRequest.data
+  const loadCandidates = useCallback(
+    (signal: AbortSignal) => api.listBuildCandidates(build?.id ?? buildId, category, signal),
+    [build, buildId, category],
+  )
+  const options = useResource(build ? loadCandidates : null)
+  const loading = buildRequest.loading || options.loading
+  const failed = buildRequest.failed || options.failed
+  const candidates: Candidate[] = options.data?.items ?? EMPTY_CANDIDATES
+  const error = buildRequest.failed
+    ? 'Не удалось получить сборку. Повторите запрос или вернитесь в «Мою сборку».'
+    : options.failed ? 'Не удалось загрузить варианты замены. Повторите запрос.' : actionError
 
   const currentItem = build?.items[category]
   const isMultiStorage = category === 'storage'
@@ -189,7 +192,8 @@ function Replacement({ category, buildId }: { category: Category; buildId: strin
             <LoadingError message={error} retry={() => {
               setCompareIds([])
               setActionError(null)
-              retry()
+              if (options.failed) options.retry()
+              else buildRequest.retry()
             }} />
           )}
 
