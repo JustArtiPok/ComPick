@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { ArrowUp } from 'lucide-react'
 import { useResource } from '@/lib/useResource'
 import { LoadingError } from '@/components/LoadingViews'
 import { useLocation, useNavigate } from 'react-router'
@@ -56,6 +57,31 @@ function CatalogSkeleton() {
 
 const inputClass = 'min-h-11 w-full rounded-lg border border-[#E8E9EE] bg-white px-3 py-2 text-sm outline-none focus:border-[#2E44D6]'
 
+function subscribeToScroll(onChange: () => void) {
+  window.addEventListener('scroll', onChange, { passive: true })
+  return () => window.removeEventListener('scroll', onChange)
+}
+
+function BackToTop({ onClick }: { onClick: () => void }) {
+  const visible = useSyncExternalStore(subscribeToScroll, () => window.scrollY > 300)
+  if (!visible) return null
+
+  return (
+    <div className="cp-loaded fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-3 z-30 sm:right-5">
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label="Наверх"
+        title="Наверх"
+        className="cp-action flex size-12 items-center justify-center gap-2 rounded-full bg-[#6246d8] text-sm font-semibold text-white shadow-lg ring-1 ring-white/80 hover:bg-[#5438c5] xl:w-auto xl:px-4"
+      >
+        <ArrowUp className="size-5" aria-hidden="true" />
+        <span className="hidden xl:inline">Наверх</span>
+      </button>
+    </div>
+  )
+}
+
 export default function Catalog() {
   const { state, key } = useLocation()
   const query = typeof state?.headerSearch === 'string' ? state.headerSearch : ''
@@ -64,6 +90,7 @@ export default function Catalog() {
 
 function CatalogContent({ initialQuery }: { initialQuery: string }) {
   const navigate = useNavigate()
+  const headingRef = useRef<HTMLHeadingElement>(null)
   const [tab, setTab] = useState<Category | undefined>(initialQuery ? undefined : 'processor')
   const [q, setQ] = useState(initialQuery)
   const [brand, setBrand] = useState('')
@@ -74,6 +101,12 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
   const load = useCallback((signal: AbortSignal) => api.listComponents({ category: tab }, signal), [tab])
   const { data, loading, failed, retry } = useResource(load)
   const items = data?.items ?? EMPTY_ITEMS
+
+  function scrollToTop() {
+    headingRef.current?.focus({ preventScroll: true })
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' })
+  }
 
   function changeCategory(category: Category) {
     setTab(category)
@@ -130,7 +163,9 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 className="text-3xl font-bold tracking-tight text-[#16181D]">Каталог комплектующих</h1>
+      <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-[#16181D] focus:outline-none">
+        Каталог комплектующих
+      </h1>
       <p className="mt-2 max-w-[75ch] text-sm leading-6 text-[#6B6F7B]">
         {tab ? 'Фильтры работают по уже загруженной категории.' : 'Поиск по всем категориям.'} Для памяти показываем цену одной планки; цена магазинного комплекта указана отдельно.
       </p>
@@ -235,6 +270,7 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
           ) : null}
         </section>
       </div>
+      <BackToTop onClick={scrollToTop} />
     </main>
   )
 }
