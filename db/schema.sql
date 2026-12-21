@@ -137,6 +137,7 @@ CREATE TABLE pc_configurations (
     created_at        DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (configuration_id),
     KEY idx_pc_configurations_user (user_id),
+    CONSTRAINT chk_pc_configurations_budget_nonnegative CHECK (target_budget IS NULL OR target_budget >= 0),
     CONSTRAINT fk_pc_configurations_user
         FOREIGN KEY (user_id) REFERENCES users (user_id)
         ON UPDATE CASCADE ON DELETE SET NULL
