@@ -64,12 +64,27 @@ export default function Home() {
           </div>
 
           <div className="relative -mx-8 flex items-center justify-center sm:-mx-10 lg:mx-0 lg:h-full">
+            {/* Убираем светлый фон иллюстрации по зелёному каналу, сохраняя фиолетовую подсветку. */}
+            <svg aria-hidden="true" width="0" height="0" className="absolute">
+              <defs>
+                <filter id="cp-hero-dark" colorInterpolationFilters="sRGB">
+                  <feColorMatrix
+                    type="matrix"
+                    values="1 0 0 0 0
+                            0 1 0 0 0
+                            0 0 1 0 0
+                            0 -3 0 0 2.45"
+                  />
+                  <feComposite in="SourceGraphic" operator="in" />
+                </filter>
+              </defs>
+            </svg>
             <img
               src={heroImage}
               alt="Процессор, видеокарта, материнская плата, память, блок питания, накопитель и корпус компьютера"
               width={856}
               height={700}
-              className="h-auto w-full max-w-[680px] object-contain lg:max-w-[780px] xl:max-w-[850px]"
+              className="cp-hero-image h-auto w-full max-w-[680px] object-contain lg:max-w-[780px] xl:max-w-[850px]"
               fetchPriority="high"
             />
           </div>
