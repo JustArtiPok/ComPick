@@ -3,6 +3,7 @@ import BackToTop from '@/components/BackToTop'
 import { useResource } from '@/lib/useResource'
 import { LoadingError } from '@/components/LoadingViews'
 import { useLocation, useNavigate } from 'react-router'
+import { catalogPrice, catalogSpec, selectCatalog, specValues } from '@/lib/catalog'
 import { api } from '@/lib/api'
 import { moveCardLight } from '@/lib/cardLight'
 import { formatPrice, specLine } from '@/lib/labels'
@@ -92,43 +93,13 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
   }
 
   const brands = useMemo(() => [...new Set(items.map((item) => item.brand))].sort(), [items])
-  const specOptions = useMemo(() => {
-    const values = items.map((item) => {
-      if (tab === 'processor' || tab === 'motherboard') return item.socket
-      if (tab === 'memory') return item.memory_type
-      if (tab === 'storage') return item.storage_type
-      if (tab === 'power_supply') return item.wattage ? `${item.wattage} Вт` : undefined
-      return undefined
-    }).filter((value): value is string => Boolean(value))
-    return [...new Set(values)].sort()
-  }, [items, tab])
-
-  const visible = useMemo(() => {
-    const normalizedQuery = q.trim().toLowerCase()
-    const filtered = items.filter((item) => {
-      const price = item.category === 'memory' ? item.price_per_module : item.best_price
-      const spec = tab === 'processor' || tab === 'motherboard' ? item.socket
-        : tab === 'memory' ? item.memory_type
-          : tab === 'storage' ? item.storage_type
-            : tab === 'power_supply' && item.wattage ? `${item.wattage} Вт` : undefined
-      return (!normalizedQuery || item.name.toLowerCase().includes(normalizedQuery))
-        && (!brand || item.brand === brand)
-        && (!minPrice || (price != null && price >= Number(minPrice)))
-        && (!maxPrice || (price != null && price <= Number(maxPrice)))
-        && (!specFilter || spec === specFilter)
-    })
-    return filtered.sort((a, b) => {
-      const priceA = (a.category === 'memory' ? a.price_per_module : a.best_price) ?? Number.POSITIVE_INFINITY
-      const priceB = (b.category === 'memory' ? b.price_per_module : b.best_price) ?? Number.POSITIVE_INFINITY
-      if (sort === 'price-desc') return priceB - priceA
-      if (sort === 'name') return a.name.localeCompare(b.name, 'ru')
-      return priceA - priceB
-    })
-  }, [items, q, brand, minPrice, maxPrice, specFilter, sort, tab])
-
-  const specLabel = tab === 'processor' || tab === 'motherboard' ? 'Сокет'
-    : tab === 'memory' ? 'Тип памяти' : tab === 'storage' ? 'Тип накопителя'
-      : tab === 'power_supply' ? 'Мощность' : ''
+  const spec = catalogSpec(tab)
+  const specLabel = spec?.label
+  const specOptions = useMemo(() => specValues(items, spec), [items, spec])
+  const visible = useMemo(
+    () => selectCatalog(items, { q, brand, minPrice, maxPrice, specFilter, sort, spec }),
+    [items, q, brand, minPrice, maxPrice, specFilter, sort, spec],
+  )
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
@@ -213,7 +184,7 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
                         </button>
                         <p className="mt-1 text-xs leading-5 text-muted-foreground">{specLine(component)}</p>
                         <p className="mt-2 text-base font-semibold text-foreground">
-                          {formatPrice(component.category === 'memory' ? component.price_per_module : component.best_price)}
+                          {formatPrice(catalogPrice(component))}
                         </p>
                         {component.category === 'memory' && (
                           <p className="text-xs text-muted-foreground">{isSingleModule ? 'за одну планку' : `за планку · магазинный комплект ${component.modules_count} шт. — ${formatPrice(component.best_price)}`}</p>
