@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '@/lib/api'
 
 type Loader<T> = (signal: AbortSignal) => Promise<T>
@@ -39,5 +39,8 @@ export function useResource<T>(load: Loader<T> | null) {
 
 export function useComponentDetail(id: string | undefined) {
   const load = useCallback((signal: AbortSignal) => api.componentDetail(id ?? '', signal), [id])
-  return useResource(id ? load : null)
+  const resource = useResource(id ? load : null)
+  const offers = resource.data?.offers
+  const sortedOffers = useMemo(() => [...(offers ?? [])].sort((a, b) => a.price - b.price), [offers])
+  return { ...resource, sortedOffers }
 }

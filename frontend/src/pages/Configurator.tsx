@@ -208,7 +208,10 @@ export default function Configurator() {
   }, [buildId, purposes, budget, lockedComponentIds, memoryCapacityGb, retryNumber])
 
   // После пересчёта выбранной детали может уже не быть в сборке.
-  const parts = [...Object.values(build?.items ?? {}), ...(build?.storage_items ?? [])]
+  const parts = useMemo(
+    () => [...Object.values(build?.items ?? {}), ...(build?.storage_items ?? [])],
+    [build],
+  )
   const priceId = parts.find((part) => part?.component.id === selectedPriceId)?.component.id
     ?? parts[0]?.component.id
   const prices = useComponentDetail(priceId)
@@ -337,12 +340,8 @@ export default function Configurator() {
   const ram = build?.items.memory?.component
   const psu = build?.items.power_supply?.component
   const load = useMemo(
-    () =>
-      [...Object.values(build?.items ?? {}), ...(build?.storage_items ?? [])].reduce(
-        (sum, item) => sum + (item?.component.power_draw_wt ?? 0),
-        0,
-      ),
-    [build],
+    () => parts.reduce((sum, item) => sum + (item?.component.power_draw_wt ?? 0), 0),
+    [parts],
   )
 
   /** Предупреждения по детали: backend пишет в component пару «A ↔ B» */
@@ -972,12 +971,11 @@ export default function Configurator() {
 
           {prices.loading && <PriceSkeleton />}
           {prices.failed && <LoadingError message="Не удалось получить цены." retry={prices.retry} />}
-          {pricePanel?.offers && pricePanel.offers.length > 0 && (
+          {pricePanel && prices.sortedOffers.length > 0 && (
             <div key={pricePanel.id} className="cp-loaded rounded-xl border border-border bg-card p-5">
               <h2 className="text-sm font-semibold text-foreground">Цены: {pricePanel.name}</h2>
               <ul className="mt-3 space-y-2 text-sm">
-                {[...pricePanel.offers]
-                  .sort((a, b) => a.price - b.price)
+                {prices.sortedOffers
                   .map((o, i) => (
                     <li key={o.store_id} className="flex items-start justify-between gap-2">
                       <span>

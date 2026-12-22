@@ -59,7 +59,7 @@ function updatedLabel(o: { updated_at: string; is_stale: boolean; is_demo: boole
 
 export default function ComponentDetail() {
   const { id } = useParams<{ id: string }>()
-  const { data: item, failed, retry } = useComponentDetail(id)
+  const { data: item, sortedOffers: offers, failed, retry } = useComponentDetail(id)
 
   if (!id || failed) {
     return (
@@ -72,8 +72,6 @@ export default function ComponentDetail() {
     )
   }
   if (!item) return <DetailSkeleton />
-
-  const offers = [...(item.offers ?? [])].sort((a, b) => a.price - b.price)
 
   return (
     <main className="cp-loaded mx-auto max-w-6xl px-4 py-8">

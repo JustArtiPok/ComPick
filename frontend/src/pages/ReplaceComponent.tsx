@@ -94,9 +94,12 @@ function Replacement({ category, buildId }: { category: Category; buildId: strin
     () => (onlyFitting ? candidates.filter((candidate) => candidate.compat !== 'bad') : candidates),
     [candidates, onlyFitting],
   )
-  const compared = compareIds
-    .map((id) => candidates.find((candidate) => candidate.component.id === id))
-    .filter((candidate): candidate is Candidate => Boolean(candidate))
+  const compared = useMemo(
+    () => compareIds
+      .map((id) => candidates.find((candidate) => candidate.component.id === id))
+      .filter((candidate): candidate is Candidate => Boolean(candidate)),
+    [compareIds, candidates],
+  )
 
   async function choose(candidate: Candidate) {
     if (!build || candidate.compat === 'bad') return
