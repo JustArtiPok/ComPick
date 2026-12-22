@@ -67,6 +67,8 @@ CREATE TABLE components (
     PRIMARY KEY (component_id),
     KEY idx_components_category (category_id),
     KEY idx_components_socket (socket),
+    CONSTRAINT chk_components_model_nonblank
+        CHECK (REGEXP_LIKE(model, '[^[:space:]]')),
     -- CHECK допускает пропуски. NULLIF также учитывает явный null в JSON.
     CONSTRAINT chk_components_tdp_w_nonnegative
         CHECK (tdp_w >= 0),
@@ -104,7 +106,9 @@ CREATE TABLE stores (
     base_url   VARCHAR(255)  NULL,
     is_active  TINYINT(1)    NOT NULL DEFAULT 1,
     PRIMARY KEY (store_id),
-    UNIQUE KEY uq_stores_name (name)
+    UNIQUE KEY uq_stores_name (name),
+    CONSTRAINT chk_stores_name_nonblank
+        CHECK (REGEXP_LIKE(name, '[^[:space:]]'))
 ) ENGINE=InnoDB;
 
 -- ------------------------------------------------------------

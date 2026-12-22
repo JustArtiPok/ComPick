@@ -1,7 +1,7 @@
 -- ComPick: проверка качества данных каталога (MySQL 8.0+).
 -- Запускать после schema.sql и seed_data.sql.
 -- Только SELECT: данные не изменяются.
--- В проверках 1–5 ожидается 0 нарушений; проверка 6 информационная.
+-- В проверках 1–5 и 7 ожидается 0 нарушений; проверка 6 информационная.
 USE ComPick;
 
 -- 1. Тип памяти должен быть задан для ОЗУ и материнских плат MVP.
@@ -45,3 +45,12 @@ SELECT offer_id, component_id, store_id, price, checked_at,
 FROM store_offers
 WHERE checked_at < NOW() - INTERVAL 24 HOUR
 ORDER BY checked_at, offer_id;
+
+-- 7. Названия комплектующих и магазинов должны содержать непробельный символ.
+SELECT 'components' AS source_table, component_id AS record_id, model AS title
+FROM components
+WHERE NOT REGEXP_LIKE(model, '[^[:space:]]')
+UNION ALL
+SELECT 'stores', store_id, name
+FROM stores
+WHERE NOT REGEXP_LIKE(name, '[^[:space:]]');
