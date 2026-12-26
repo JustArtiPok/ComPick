@@ -1115,8 +1115,9 @@ export default function Configurator() {
           </div>
           {removal && (
             <button type="button" onClick={undoRemoval} disabled={editingParts}
-              className="cp-action inline-flex min-h-11 items-center gap-2 rounded-lg bg-action px-3 font-semibold text-white hover:bg-action-hover disabled:opacity-60">
+              className="cp-action relative inline-flex min-h-11 items-center gap-2 rounded-lg bg-action px-3 font-semibold text-white hover:bg-action-hover disabled:opacity-60">
               <Undo2 size={16} aria-hidden="true" /> Вернуть действие
+              <span className="cp-undo-timer" aria-hidden="true" />
             </button>
           )}
           <button type="button" aria-label="Закрыть уведомление"

@@ -386,17 +386,47 @@ main :is(input:not([type="range"]), select), .cp-search input {
 
 /* Ошибки остаются до закрытия. Для отмены даём пять секунд до начала исчезновения. */
 .cp-undo[data-timed="true"] {
-  animation: cp-reveal 180ms ease-out, cp-undo-dismiss 300ms ease-in 5s forwards;
+  --undo-duration: 5s;
+  --undo-state: running;
+  animation: cp-reveal 180ms ease-out, cp-undo-dismiss 300ms ease-in var(--undo-duration) forwards;
+  animation-play-state: running, var(--undo-state);
 }
 
 .cp-undo[data-timed="true"]:focus-within {
-  animation-play-state: running, paused;
+  --undo-state: paused;
 }
 
 @media (hover: hover) {
   .cp-undo[data-timed="true"]:hover {
-    animation-play-state: running, paused;
+    --undo-state: paused;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cp-undo[data-timed="true"] .cp-undo-timer {
+    position: absolute;
+    inset: auto 10px 4px;
+    height: 3px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 24%);
+    pointer-events: none;
+  }
+
+  .cp-undo[data-timed="true"] .cp-undo-timer::before {
+    content: "";
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: white;
+    transform-origin: left center;
+    animation: cp-undo-countdown var(--undo-duration) linear forwards;
+    animation-play-state: var(--undo-state);
+  }
+}
+
+@keyframes cp-undo-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
 @keyframes cp-undo-dismiss {
