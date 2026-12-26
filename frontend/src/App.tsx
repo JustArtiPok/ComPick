@@ -1,3 +1,4 @@
+import SharedBuild from '@/pages/SharedBuild'
 import { Routes, Route } from 'react-router'
 import SiteHeader from '@/components/SiteHeader'
 import MetrikaTracker from '@/components/MetrikaTracker'
@@ -18,6 +19,7 @@ export default function App() {
       <MetrikaTracker />
       <SiteHeader />
       <Routes>
+        <Route path="/share" element={<SharedBuild />} />
         <Route path="/" element={<Home />} />
         <Route path="/configurator" element={<Configurator />} />
         <Route path="/configurator/replace/:category" element={<ReplaceComponent />} />

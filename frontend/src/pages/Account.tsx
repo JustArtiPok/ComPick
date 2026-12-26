@@ -1,3 +1,4 @@
+import ShareBuild from '@/components/ShareBuild'
 import { useEffect, useRef, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import { BuildCardsSkeleton, LoadingError } from '@/components/LoadingViews'
@@ -204,7 +205,8 @@ export default function Account() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-4 flex gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
+                <ShareBuild parts={b.items.map(c => ({ id: c.id, quantity: c.selected_quantity ?? 1 }))} />
                 <button
                   type="button"
                   onClick={() => openInConfigurator(b)}

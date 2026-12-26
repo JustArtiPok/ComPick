@@ -1,3 +1,5 @@
+import ShareBuild from '@/components/ShareBuild'
+import { buildParts } from '@/lib/shareBuild'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
@@ -494,7 +496,8 @@ export default function Configurator() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">Настройте назначение и бюджет, затем выберите комплектующие</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <ShareBuild parts={buildParts(build)} disabled={isRecommending} />
           <button
             type="button"
             onClick={openSaveDialog}
