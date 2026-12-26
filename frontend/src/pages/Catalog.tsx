@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import BackToTop from '@/components/BackToTop'
 import { useResource } from '@/lib/useResource'
 import { LoadingError } from '@/components/LoadingViews'
-import { useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { catalogPrice, catalogSpec, selectCatalog, specValues } from '@/lib/catalog'
 import { api } from '@/lib/api'
 import { moveCardLight } from '@/lib/cardLight'
@@ -65,7 +65,6 @@ export default function Catalog() {
 }
 
 function CatalogContent({ initialQuery }: { initialQuery: string }) {
-  const navigate = useNavigate()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const [tab, setTab] = useState<Category | undefined>(initialQuery ? undefined : 'processor')
   const [q, setQ] = useState(initialQuery)
@@ -172,16 +171,18 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
           {loading ? <CatalogSkeleton /> : !failed ? (
             <ul className="cp-loaded mt-3 grid gap-4 xl:grid-cols-2">
               {visible.map((component) => {
+                const detailUrl = `/catalog/${component.id}`
                 const status = freshness(component)
                 const isSingleModule = component.category === 'memory' && (component.modules_count ?? 1) === 1
                 return (
-                  <li key={component.id} onPointerMove={moveCardLight} className="cp-card min-w-0 rounded-xl border border-border p-4">
+                  <li key={component.id} onPointerMove={moveCardLight} className="cp-card relative isolate min-w-0 rounded-xl border border-border p-4">
                     <div className="flex min-w-0 items-start gap-3">
                       <ComponentImage src={component.image_url} alt={component.name} category={component.category} className="h-20 w-20 sm:h-24 sm:w-24" />
                       <div className="min-w-0 flex-1">
-                        <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="cp-model text-left text-sm font-semibold leading-5 text-foreground hover:text-link-strong">
+                        {/* Область ссылки покрывает карточку. Подсказка и нижняя ссылка остаются поверх неё. */}
+                        <Link to={detailUrl} className="cp-model inline-block text-left text-sm font-semibold leading-5 text-foreground after:absolute after:inset-0 after:z-10 after:rounded-xl hover:text-link-strong">
                           {component.name}
-                        </button>
+                        </Link>
                         <p className="mt-1 text-xs leading-5 text-muted-foreground">{specLine(component)}</p>
                         <p className="mt-2 text-base font-semibold text-foreground">
                           {formatPrice(catalogPrice(component))}
@@ -192,16 +193,16 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
                         {status && <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${status.cls}`}>{status.label}</span>}
                       </div>
                     </div>
-                    <details className="mt-3 border-t border-divider pt-2">
+                    <details className="relative z-20 mt-3 border-t border-divider pt-2">
                       <summary className="min-h-11 cursor-pointer py-2 text-xs font-medium text-link-strong">Зачем нужна и как сэкономить</summary>
                       <div className="space-y-2 pb-2 text-sm leading-6 text-muted-foreground">
                         <p>{COMPONENT_GUIDES[component.category].purpose}</p>
                         <p>{COMPONENT_GUIDES[component.category].saving}</p>
                       </div>
                     </details>
-                    <button type="button" onClick={() => navigate(`/catalog/${component.id}`)} className="cp-action mt-2 min-h-11 w-full rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted">
+                    <Link to={detailUrl} className="cp-action relative z-20 mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-border px-4 py-2 text-center text-sm font-medium text-foreground hover:bg-muted">
                       Характеристики и цены
-                    </button>
+                    </Link>
                   </li>
                 )
               })}
