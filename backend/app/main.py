@@ -488,6 +488,22 @@ def list_my_builds(authorization: str | None = Header(default=None)):
     return {"items": out}
 
 
+class RenameBuildRequest(BaseModel):
+    name: str
+
+
+@app.patch("/api/me/builds/{build_id}")
+def rename_my_build(build_id: int, body: RenameBuildRequest,
+                    authorization: str | None = Header(default=None)):
+    user = require_user(authorization)
+    name = body.name.strip()
+    if not 1 <= len(name) <= 150:
+        raise HTTPException(400, "Введите название от 1 до 150 символов")
+    if not auth_store.rename_build(user["id"], build_id, name):
+        raise HTTPException(404, "сохранённая сборка не найдена")
+    return {"id": build_id, "name": name}
+
+
 @app.delete("/api/me/builds/{build_id}")
 def delete_my_build(build_id: int, authorization: str | None = Header(default=None)):
     user = require_user(authorization)

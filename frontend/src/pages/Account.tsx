@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Pencil } from 'lucide-react'
 import { BuildCardsSkeleton, LoadingError } from '@/components/LoadingViews'
 import { useResource } from '@/lib/useResource'
 import { Link, useNavigate } from 'react-router'
@@ -8,9 +9,78 @@ import { useAuth } from '@/lib/auth'
 import { CATEGORY_LABEL, formatPrice } from '@/lib/labels'
 import type { SavedBuild } from '@/types/api'
 
+function RenameDialog({ build, onClose, onSaved }: {
+  build: SavedBuild
+  onClose: () => void
+  onSaved: () => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [name, setName] = useState(build.name)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const trimmed = name.trim()
+  const canSave = !saving && trimmed.length > 0 && trimmed !== build.name
+
+  useEffect(() => {
+    const element = dialog.current!
+    element.showModal()
+    element.querySelector('input')?.select()
+    return () => element.close()
+  }, [])
+
+  async function save() {
+    if (!canSave) return
+    setSaving(true)
+    setError('')
+    try {
+      await api.renameMyBuild(build.id, trimmed)
+      onSaved()
+    } catch {
+      setError('Не удалось переименовать сборку. Попробуйте ещё раз.')
+      setSaving(false)
+    }
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-labelledby="rename-title"
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!saving) onClose()
+      }}
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-border bg-card p-5 text-foreground shadow-xl backdrop:bg-black/60"
+    >
+      <form onSubmit={(event) => { event.preventDefault(); void save() }}>
+        <h2 id="rename-title" className="text-lg font-semibold">Переименовать сборку</h2>
+        <label className="mt-4 block text-sm">
+          Название сборки
+          <input
+            required maxLength={150} value={name} readOnly={saving}
+            onChange={(event) => { setName(event.target.value); setError('') }}
+            className="mt-2 min-h-11 w-full rounded-lg border border-border bg-background px-3 focus:border-link"
+          />
+        </label>
+        {error && <p role="alert" className="mt-3 text-sm text-negative">{error}</p>}
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" disabled={saving} onClick={onClose}
+            className="cp-action min-h-11 rounded-lg border border-border px-3 text-sm hover:bg-muted">
+            Отмена
+          </button>
+          <button type="submit" disabled={!canSave}
+            className="cp-action min-h-11 rounded-lg bg-action px-4 text-sm font-semibold text-white hover:bg-action-hover disabled:opacity-50">
+            {saving ? 'Сохраняем…' : 'Сохранить'}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
+}
+
 export default function Account() {
   const { user, ready, logout } = useAuth()
   const navigate = useNavigate()
+  const [editing, setEditing] = useState<SavedBuild | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const { data, failed, retry } = useResource(user ? api.listMyBuilds : null)
   const builds = data?.items
@@ -54,6 +124,18 @@ export default function Account() {
         </button>
       </div>
 
+      {editing && (
+        <RenameDialog
+          build={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            setNotice('Сборка переименована.')
+            retry()
+          }}
+        />
+      )}
+
       {notice && (
         <p role="status" className="mt-4 rounded-lg bg-positive-tint px-3 py-2 text-sm text-positive">
           {notice}
@@ -81,7 +163,18 @@ export default function Account() {
             <li key={b.id} onPointerMove={moveCardLight} className="cp-card rounded-2xl border border-border bg-card p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-base font-semibold text-foreground">{b.name}</p>
+                  <div className="flex items-center gap-1">
+                    <p className="truncate text-base font-semibold text-foreground" title={b.name}>{b.name}</p>
+                    <button
+                      type="button"
+                      title="Переименовать сборку"
+                      aria-label={`Переименовать сборку «${b.name}»`}
+                      onClick={() => { setNotice(null); setEditing(b) }}
+                      className="cp-icon inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-brand-tint hover:text-brand focus-visible:outline-brand"
+                    >
+                      <Pencil size={16} aria-hidden="true" />
+                    </button>
+                  </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {b.created_at && (
                       <time dateTime={b.created_at}>Создана {new Date(b.created_at).toLocaleDateString('ru-RU')} · </time>

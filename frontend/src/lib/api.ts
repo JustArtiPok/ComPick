@@ -196,6 +196,13 @@ export const api = {
     })
   },
 
+  renameMyBuild(id: number, name: string) {
+    return request<{ id: number; name: string }>(`/api/me/builds/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    })
+  },
+
   deleteMyBuild(id: number) {
     return request<{ status: string }>(`/api/me/builds/${id}`, { method: 'DELETE' })
   },

@@ -15,6 +15,7 @@ import secrets
 import uuid
 from contextlib import closing
 from datetime import datetime, timedelta
+from itertools import count
 from typing import Any
 
 SESSION_TTL_DAYS = 30
@@ -41,6 +42,7 @@ class AuthStore:
         self._use_db = False
         self._users: dict[str, dict] = {}       # email -> row (memory-режим)
         self._sessions: dict[str, dict] = {}    # token -> {user_id, expires_at}
+        self._build_ids = count(1)
         self._saved: list[dict] = []            # сохранённые сборки (memory-режим)
         try:
             from .db import get_connection
@@ -66,7 +68,7 @@ class AuthStore:
                 conn.commit()
                 return rows
             conn.commit()
-            return cur.lastrowid
+            return cur.rowcount if fetch == "rowcount" else cur.lastrowid
         finally:
             conn.close()
 
@@ -167,7 +169,7 @@ class AuthStore:
             return {"id": cfg_id, "name": name}
         created_at = datetime.now().isoformat()
         record = {
-            "id": len(self._saved) + 1, "user_id": user_id, "name": name,
+            "id": next(self._build_ids), "user_id": user_id, "name": name,
             "target_budget": budget, "component_ids": component_ids,
             "created_at": created_at, "updated_at": created_at,
         }
@@ -200,6 +202,29 @@ class AuthStore:
                     builds[-1]["component_ids"].append(row["component_id"])
             return builds
         return [dict(r) for r in self._saved if r["user_id"] == user_id][::-1]
+
+    def rename_build(self, user_id: int, build_id: int, name: str) -> bool:
+        if self._use_db:
+            changed = self._query(
+                "UPDATE pc_configurations SET name = %s "
+                "WHERE configuration_id = %s AND user_id = %s",
+                (name, build_id, user_id), fetch="rowcount",
+            )
+            if changed:
+                return True
+            # При повторной отправке того же названия MySQL возвращает 0 изменений.
+            return self._query(
+                "SELECT configuration_id FROM pc_configurations "
+                "WHERE configuration_id = %s AND user_id = %s",
+                (build_id, user_id), fetch="one",
+            ) is not None
+
+        for record in self._saved:
+            if record["id"] == build_id and record["user_id"] == user_id:
+                if record["name"] != name:
+                    record.update(name=name, updated_at=datetime.now().isoformat())
+                return True
+        return False
 
     def delete_build(self, user_id: int, build_id: int) -> bool:
         if self._use_db:
