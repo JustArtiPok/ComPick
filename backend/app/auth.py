@@ -109,10 +109,22 @@ class AuthStore:
                 "WHERE s.token = %s AND s.expires_at > NOW()", (token,), fetch="one")
             return dict(row) if row else None
         sess = self._sessions.get(token)
-        if not sess or sess["expires_at"] < datetime.now():
+        if not sess or sess["expires_at"] <= datetime.now():
             return None
         email = next((e for e, u in self._users.items() if u["user_id"] == sess["user_id"]), None)
         return {"id": sess["user_id"], "email": email} if email else None
+
+    def delete_expired_sessions(self) -> None:
+        """Удаляем только сессии, которые уже не пройдут проверку user_by_token."""
+        if self._use_db:
+            self._query("DELETE FROM sessions WHERE expires_at <= NOW()", fetch="write")
+            return
+
+        now = datetime.now()
+        # Во время обхода другие запросы могут добавлять и удалять сессии.
+        for token, session in self._sessions.copy().items():
+            if session["expires_at"] <= now:
+                self._sessions.pop(token, None)
 
     def logout(self, token: str) -> None:
         if self._use_db:

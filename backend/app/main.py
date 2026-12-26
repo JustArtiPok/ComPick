@@ -29,8 +29,9 @@ from .domain import (
 )
 from .services.compatibility import CompatibilityResult, CompatibilityService
 from .services.recommendation import RecommendationService
+from .session_cleanup import session_cleanup_lifespan
 
-app = FastAPI(title="ComPick API", version="0.1.0-mvp")
+app = FastAPI(title="ComPick API", version="0.1.0-mvp", lifespan=session_cleanup_lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
