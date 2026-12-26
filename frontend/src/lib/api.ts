@@ -24,6 +24,15 @@ export function setToken(token: string | null) {
   else localStorage.removeItem(TOKEN_KEY)
 }
 
+export class ApiError extends Error {
+  readonly status: number
+
+  constructor(status: number, body: string) {
+    super(`${status}: ${body}`)
+    this.status = status
+  }
+}
+
 async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
   const token = getToken()
   const controller = new AbortController()
@@ -49,7 +58,7 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
     })
     if (!res.ok) {
       const text = await res.text()
-      throw new Error(`${res.status}: ${text}`)
+      throw new ApiError(res.status, text)
     }
     return await res.json() as T
   } finally {

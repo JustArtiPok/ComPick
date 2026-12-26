@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 import { BuildRowsSkeleton, ConfiguratorSkeleton, LoadingError, PriceSkeleton } from '@/components/LoadingViews'
 import { useComponentDetail } from '@/lib/useResource'
 import { moveCardLight } from '@/lib/cardLight'
@@ -22,6 +22,16 @@ import type {
 type Notice = {
   kind: 'success' | 'warning' | 'error'
   text: string
+}
+
+function saveErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return 'Сессия истекла. Войдите снова и повторите сохранение.'
+    if (error.status === 400) return 'Некоторые детали не найдены в каталоге. Проверьте состав сборки.'
+    if (error.status === 422) return 'Сервер отклонил данные сборки (422). Проверьте название и бюджет.'
+    return `Ошибка при сохранении (HTTP ${error.status}). Проверьте список сборок в личном кабинете.`
+  }
+  return 'Не получили подтверждение от сервера. Перед повторной попыткой проверьте список сборок в личном кабинете.'
 }
 
 const noticeColors = {
@@ -120,6 +130,7 @@ export default function Configurator() {
   const [recommendationFailed, setRecommendationFailed] = useState(false)
   const [retryNumber, setRetryNumber] = useState(0)
   const [orderOpen, setOrderOpen] = useState(false)
+  const [loginRequired, setLoginRequired] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -307,7 +318,7 @@ export default function Configurator() {
 
   function openSaveDialog() {
     if (!build) return
-    if (!user) {
+    if (!user || loginRequired) {
       navigate('/login', { state: { next: '/configurator' } })
       return
     }
@@ -321,15 +332,20 @@ export default function Configurator() {
   }
 
   async function handleSave() {
-    if (!build || !user || !saveName.trim()) return
+    if (loginRequired) {
+      navigate('/login', { state: { next: '/configurator' } })
+      return
+    }
+    if (!build || !user || !saveName.trim() || saving) return
     setNotice(null)
     setSaving(true)
     try {
       await api.saveMyBuild(saveName.trim(), componentIdsForSave(), budget)
       setSaveOpen(false)
       setNotice({ kind: 'success', text: `Сборка «${saveName.trim()}» сохранена в личном кабинете.` })
-    } catch {
-      setNotice({ kind: 'error', text: 'Не удалось сохранить — сервер недоступен.' })
+    } catch (error) {
+      setLoginRequired(error instanceof ApiError && error.status === 401)
+      setNotice({ kind: 'error', text: saveErrorMessage(error) })
     } finally {
       setSaving(false)
     }
@@ -485,7 +501,7 @@ export default function Configurator() {
             disabled={saving || isRecommending}
             className="cp-action disabled:opacity-60 rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-link"
           >
-            {saving ? 'Сохраняем…' : user ? 'Сохранить' : 'Войти и сохранить'}
+            {saving ? 'Сохраняем…' : user && !loginRequired ? 'Сохранить' : 'Войти и сохранить'}
           </button>
           <button
             type="button"
@@ -1046,6 +1062,7 @@ export default function Configurator() {
             </label>
             <input
               id="save-build-name"
+              disabled={saving || loginRequired}
               autoFocus
               required
               maxLength={150}
@@ -1066,10 +1083,10 @@ export default function Configurator() {
               </button>
               <button
                 type="submit"
-                disabled={saving || !saveName.trim()}
+                disabled={saving || (!loginRequired && !saveName.trim())}
                 className="cp-action rounded-lg bg-action px-4 py-2 text-sm font-semibold text-white hover:bg-action-hover disabled:opacity-60"
               >
-                {saving ? 'Сохраняем…' : 'Сохранить'}
+                {loginRequired ? 'Войти снова' : saving ? 'Сохраняем…' : 'Сохранить'}
               </button>
             </div>
           </form>
