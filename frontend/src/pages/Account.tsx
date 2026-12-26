@@ -83,9 +83,18 @@ export default function Account() {
                 <div className="min-w-0">
                   <p className="truncate text-base font-semibold text-foreground">{b.name}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {b.created_at ? new Date(b.created_at).toLocaleDateString('ru-RU') : ''}
-                    {' · '}{b.items.length} шт.
+                    {b.created_at && (
+                      <time dateTime={b.created_at}>Создана {new Date(b.created_at).toLocaleDateString('ru-RU')} · </time>
+                    )}
+                    {b.items.length} шт.
                   </p>
+                  {b.updated_at && b.updated_at !== b.created_at && (
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Изменена <time dateTime={b.updated_at}>
+                        {new Date(b.updated_at).toLocaleString('ru-RU', { dateStyle: 'short', timeStyle: 'short' })}
+                      </time>
+                    </p>
+                  )}
                 </div>
                 <span className="shrink-0 text-lg font-bold text-foreground">
                   {formatPrice(b.total_price)}

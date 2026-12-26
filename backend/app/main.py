@@ -480,6 +480,7 @@ def list_my_builds(authorization: str | None = Header(default=None)):
             "id": rec["id"], "name": rec["name"],
             "target_budget": rec.get("target_budget"),
             "created_at": rec.get("created_at"),
+            "updated_at": rec.get("updated_at"),
             "component_ids": ids,
             "items": items,
             "total_price": float(total) if items else None,

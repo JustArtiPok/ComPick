@@ -162,6 +162,7 @@ CREATE TABLE pc_configurations (
     target_budget     DECIMAL(10,2)  NULL,
     currency          CHAR(3)        NOT NULL DEFAULT 'RUB',
     created_at        DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at        DATETIME       NOT NULL DEFAULT (created_at) ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (configuration_id),
     KEY idx_pc_configurations_user_created (user_id, created_at),
     CONSTRAINT chk_pc_configurations_budget_nonnegative CHECK (target_budget IS NULL OR target_budget >= 0),
@@ -189,6 +190,28 @@ CREATE TABLE configuration_items (
         FOREIGN KEY (component_id) REFERENCES components (component_id)
         ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB;
+
+-- Изменение состава тоже меняет дату сборки. Простое чтение её не затрагивает.
+CREATE TRIGGER trg_configuration_items_insert
+AFTER INSERT ON configuration_items FOR EACH ROW
+UPDATE pc_configurations
+SET updated_at = CURRENT_TIMESTAMP
+WHERE configuration_id = NEW.configuration_id;
+
+CREATE TRIGGER trg_configuration_items_update
+AFTER UPDATE ON configuration_items FOR EACH ROW
+UPDATE pc_configurations
+SET updated_at = CURRENT_TIMESTAMP
+WHERE configuration_id IN (OLD.configuration_id, NEW.configuration_id)
+  AND (OLD.configuration_id <> NEW.configuration_id
+       OR OLD.component_id <> NEW.component_id
+       OR OLD.quantity <> NEW.quantity);
+
+CREATE TRIGGER trg_configuration_items_delete
+AFTER DELETE ON configuration_items FOR EACH ROW
+UPDATE pc_configurations
+SET updated_at = CURRENT_TIMESTAMP
+WHERE configuration_id = OLD.configuration_id;
 
 -- ------------------------------------------------------------
 -- Проверки совместимости

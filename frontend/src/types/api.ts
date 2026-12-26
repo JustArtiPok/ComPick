@@ -33,6 +33,7 @@ export interface SavedBuild {
   name: string
   target_budget: number | null
   created_at: string | null
+  updated_at?: string | null
   component_ids: string[]
   items: Component[]
   total_price: number | null

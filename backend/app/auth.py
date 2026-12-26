@@ -165,19 +165,20 @@ class AuthStore:
             finally:
                 conn.close()
             return {"id": cfg_id, "name": name}
+        created_at = datetime.now().isoformat()
         record = {
             "id": len(self._saved) + 1, "user_id": user_id, "name": name,
             "target_budget": budget, "component_ids": component_ids,
-            "created_at": datetime.now().isoformat(),
+            "created_at": created_at, "updated_at": created_at,
         }
         self._saved.append(record)
         return {"id": record["id"], "name": name}
 
     def list_builds(self, user_id: int) -> list[dict]:
         if self._use_db:
+            # До миграции 007 в c.* нет updated_at. В ответ берём только поля сборки.
             rows = self._query(
-                "SELECT c.configuration_id AS id, c.name, c.target_budget, c.created_at, "
-                "i.component_id FROM pc_configurations AS c "
+                "SELECT c.*, i.component_id FROM pc_configurations AS c "
                 "LEFT JOIN configuration_items AS i ON i.configuration_id = c.configuration_id "
                 "WHERE c.user_id = %s "
                 "ORDER BY c.created_at DESC, c.configuration_id DESC, i.configuration_item_id",
@@ -185,12 +186,13 @@ class AuthStore:
             )
             builds: list[dict] = []
             for row in rows:
-                if not builds or builds[-1]["id"] != row["id"]:
+                if not builds or builds[-1]["id"] != row["configuration_id"]:
                     builds.append({
-                        "id": row["id"],
+                        "id": row["configuration_id"],
                         "name": row["name"],
                         "target_budget": row["target_budget"],
                         "created_at": row["created_at"].isoformat(),
+                        "updated_at": (row.get("updated_at") or row["created_at"]).isoformat(),
                         "component_ids": [],
                     })
                 # У пустой сборки LEFT JOIN даёт NULL. Повторные позиции сохраняем.
