@@ -112,6 +112,7 @@ function readDraft(): BuildDraft | null {
 }
 
 type Removal = {
+  id: number
   name: string
   ids: string[]
   locks: string[]
@@ -146,6 +147,7 @@ export default function Configurator() {
   const [fatal, setFatal] = useState<string | null>(null)
   const [isRecommending, setIsRecommending] = useState(false)
   const { user } = useAuth()
+  const removalSequence = useRef(0)
   const [removal, setRemoval] = useState<Removal | null>(null)
   const [editingParts, setEditingParts] = useState(false)
   const [editError, setEditError] = useState('')
@@ -320,7 +322,7 @@ export default function Configurator() {
   async function handleRemove(item: BuildItem) {
     if (!build || editingParts || isRecommending) return
     const { id, name, category } = item.component
-    const previous = { name, ids: componentIdsForSave(), locks: lockedComponentIds }
+    const previous = { id: ++removalSequence.current, name, ids: componentIdsForSave(), locks: lockedComponentIds }
     setEditingParts(true)
     setEditError('')
     try {
@@ -1097,7 +1099,16 @@ export default function Configurator() {
 
       {(removal || editError) && <div aria-hidden="true" className="h-36 sm:h-20" />}
       {!saveOpen && !orderOpen && (removal || editError) && (
-        <div className="cp-loaded fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-sm text-foreground shadow-xl sm:inset-x-5">
+        <div
+          key={removal?.id}
+          data-timed={Boolean(removal && !editError && !editingParts)}
+          onAnimationEnd={event => {
+            if (event.target === event.currentTarget && event.animationName === 'cp-undo-dismiss'
+              && !editingParts && !editError) {
+              setRemoval(null)
+            }
+          }}
+          className="cp-loaded cp-undo fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-sm text-foreground shadow-xl sm:inset-x-5">
           <div role="status" className="min-w-0 flex-1 basis-44">
             {removal && <p className="line-clamp-2">Удалено · {removal.name}</p>}
             {editError && <p className="text-negative">{editError}</p>}
