@@ -1,7 +1,7 @@
 import ShareBuild from '@/components/ShareBuild'
 import { buildParts } from '@/lib/shareBuild'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, Undo2, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, ApiError } from '@/lib/api'
 import { BuildRowsSkeleton, ConfiguratorSkeleton, LoadingError, PriceSkeleton } from '@/components/LoadingViews'
@@ -16,6 +16,7 @@ import { budgetExplanation, COMPONENT_GUIDES } from '@/lib/componentGuides'
 import { BUILD_CATEGORIES, CATEGORY_LABEL, capitalize, formatPrice, specLine } from '@/lib/labels'
 import type {
   Build,
+  BuildItem,
   Category,
   CompatibilityWarning,
   Component,
@@ -110,6 +111,12 @@ function readDraft(): BuildDraft | null {
   }
 }
 
+type Removal = {
+  name: string
+  ids: string[]
+  locks: string[]
+}
+
 export default function Configurator() {
   const navigate = useNavigate()
   const location = useLocation()
@@ -117,7 +124,7 @@ export default function Configurator() {
   const draftAtStart = useRef(readDraft()).current
   const initStarted = useRef(false)
   const recommendationVersion = useRef(0)
-  const skipInitialRecommendation = useRef(Boolean(draftAtStart?.componentIds.length))
+  const skipNextRecommendation = useRef(Boolean(draftAtStart?.componentIds.length))
   const [build, setBuild] = useState<Build | null>(null)
   const [budget, setBudget] = useState(draftAtStart?.budget || 80_000)
   const [purposes, setPurposes] = useState<string[]>(draftAtStart?.purposes?.length ? draftAtStart.purposes : ['игры'])
@@ -139,6 +146,9 @@ export default function Configurator() {
   const [fatal, setFatal] = useState<string | null>(null)
   const [isRecommending, setIsRecommending] = useState(false)
   const { user } = useAuth()
+  const [removal, setRemoval] = useState<Removal | null>(null)
+  const [editingParts, setEditingParts] = useState(false)
+  const [editError, setEditError] = useState('')
   const [saving, setSaving] = useState(false)
 
   const refresh = useCallback(async (id: string) => {
@@ -167,7 +177,7 @@ export default function Configurator() {
         if (needsRestore && draftAtStart?.componentIds.length) {
           current = await api.setBuildComponents(current.id, draftAtStart.componentIds)
         }
-        skipInitialRecommendation.current = Boolean(
+        skipNextRecommendation.current = Boolean(
           Object.keys(current.items).length || (current.storage_items ?? []).length,
         )
         setBuild(current)
@@ -190,10 +200,12 @@ export default function Configurator() {
   // Скрываем предыдущий расчёт до отрисовки уже изменённых параметров.
   useLayoutEffect(() => {
     if (!buildId || purposes.length === 0) return
-    if (skipInitialRecommendation.current) {
-      skipInitialRecommendation.current = false
+    if (skipNextRecommendation.current) {
+      skipNextRecommendation.current = false
       return
     }
+    setRemoval(null)
+    setEditError('')
     const version = ++recommendationVersion.current
     setIsRecommending(true)
     const timer = window.setTimeout(() => {
@@ -245,10 +257,13 @@ export default function Configurator() {
   }
 
   async function attemptAdd(category: Category, componentId: string) {
-    if (!build) return
+    if (!build || editingParts) return
+    setEditingParts(true)
+    setEditError('')
     try {
       const r = await api.addComponent(build.id, componentId)
       if (r.saved) {
+        setRemoval(null)
         setRejected((prev) => ({ ...prev, [category]: undefined }))
         setAlternatives((prev) => ({ ...prev, [category]: undefined }))
         const previousId = build.items[category]?.component.id
@@ -266,22 +281,9 @@ export default function Configurator() {
       }
     } catch {
       setNotice({ kind: 'error', text: 'Сервер недоступен — действие не выполнено.' })
+    } finally {
+      setEditingParts(false)
     }
-  }
-
-  async function handleRemove(category: Category) {
-    if (!build) return
-    const componentId = build.items[category]?.component.id
-    if (componentId) setLockedComponentIds((ids) => ids.filter((id) => id !== componentId))
-    await api.removeComponent(build.id, category)
-    await refresh(build.id)
-  }
-
-  async function handleRemoveStorage(componentId: string) {
-    if (!build) return
-    setLockedComponentIds((ids) => ids.filter((id) => id !== componentId))
-    await api.removeStorageComponent(build.id, componentId)
-    await refresh(build.id)
   }
 
   const componentIdsForSave = useCallback((): string[] => {
@@ -305,6 +307,53 @@ export default function Configurator() {
     }
     return ids
   }, [build])
+
+  // Смена закрепления при удалении и отмене не должна запускать автоподбор.
+  function applyEditedBuild(next: Build, locks: string[]) {
+    if (locks !== lockedComponentIds) {
+      skipNextRecommendation.current = true
+      setLockedComponentIds(locks)
+    }
+    setBuild(next)
+  }
+
+  async function handleRemove(item: BuildItem) {
+    if (!build || editingParts || isRecommending) return
+    const { id, name, category } = item.component
+    const previous = { name, ids: componentIdsForSave(), locks: lockedComponentIds }
+    setEditingParts(true)
+    setEditError('')
+    try {
+      const next = category === 'storage'
+        ? await api.removeStorageComponent(build.id, id)
+        : await api.removeComponent(build.id, category)
+      const locks = lockedComponentIds.includes(id)
+        ? lockedComponentIds.filter(locked => locked !== id)
+        : lockedComponentIds
+      applyEditedBuild(next, locks)
+      setRemoval(previous)
+    } catch {
+      setRemoval(null)
+      setEditError('Не удалось подтвердить удаление детали. Проверьте соединение.')
+    } finally {
+      setEditingParts(false)
+    }
+  }
+
+  async function undoRemoval() {
+    if (!build || !removal || editingParts || isRecommending) return
+    setEditingParts(true)
+    setEditError('')
+    try {
+      const restored = await api.setBuildComponents(build.id, removal.ids)
+      applyEditedBuild(restored, removal.locks)
+      setRemoval(null)
+    } catch {
+      setEditError('Не удалось вернуть деталь. Попробуйте ещё раз.')
+    } finally {
+      setEditingParts(false)
+    }
+  }
 
   useEffect(() => {
     if (!build) return
@@ -458,7 +507,7 @@ export default function Configurator() {
                 >{lockedComponentIds.includes(s.component.id) ? 'Закреплено' : 'Закрепить'}</button>
                 <button
                   type="button"
-                  onClick={() => handleRemoveStorage(s.component.id)}
+                  onClick={() => handleRemove(s)}
                   aria-label={`Убрать: ${s.component.name}`}
                   className="cp-action min-h-11 min-w-11 rounded-lg border border-border px-2 py-2 text-xs text-muted-foreground hover:bg-muted"
                 >✕</button>
@@ -488,7 +537,7 @@ export default function Configurator() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8">
+    <main inert={editingParts} aria-busy={editingParts} className="mx-auto w-full max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-foreground focus:outline-none">
@@ -729,7 +778,7 @@ export default function Configurator() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleRemove(cat)}
+                          onClick={() => handleRemove(item)}
                           aria-label={`Убрать: ${CATEGORY_LABEL[cat]}`}
                           className="cp-action min-h-11 min-w-11 rounded-lg border border-border px-2 py-2 text-xs text-muted-foreground hover:bg-muted"
                         >
@@ -1046,6 +1095,26 @@ export default function Configurator() {
       </div>
       )}
 
+      {(removal || editError) && <div aria-hidden="true" className="h-36 sm:h-20" />}
+      {!saveOpen && !orderOpen && (removal || editError) && (
+        <div className="cp-loaded fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-lg flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-3 text-sm text-foreground shadow-xl sm:inset-x-5">
+          <div role="status" className="min-w-0 flex-1 basis-44">
+            {removal && <p className="line-clamp-2">Удалено · {removal.name}</p>}
+            {editError && <p className="text-negative">{editError}</p>}
+          </div>
+          {removal && (
+            <button type="button" onClick={undoRemoval} disabled={editingParts}
+              className="cp-action inline-flex min-h-11 items-center gap-2 rounded-lg bg-action px-3 font-semibold text-white hover:bg-action-hover disabled:opacity-60">
+              <Undo2 size={16} aria-hidden="true" /> Вернуть действие
+            </button>
+          )}
+          <button type="button" aria-label="Закрыть уведомление"
+            onClick={() => { setRemoval(null); setEditError('') }}
+            className="cp-icon inline-flex size-11 items-center justify-center rounded-full hover:bg-muted">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
       {!saveOpen && !orderOpen && <BackToTop headingRef={headingRef} />}
 
       {/* Название сохраняемой сборки */}
