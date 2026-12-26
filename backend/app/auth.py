@@ -163,18 +163,28 @@ class AuthStore:
 
     def list_builds(self, user_id: int) -> list[dict]:
         if self._use_db:
-            cfgs = self._query(
-                "SELECT configuration_id AS id, name, target_budget, created_at "
-                "FROM pc_configurations WHERE user_id = %s ORDER BY created_at DESC",
-                (user_id,))
-            out = []
-            for cfg in cfgs:
-                ids = self._query(
-                    "SELECT component_id FROM configuration_items WHERE configuration_id = %s",
-                    (cfg["id"],))
-                out.append({**cfg, "component_ids": [r["component_id"] for r in ids],
-                            "created_at": cfg["created_at"].isoformat()})
-            return out
+            rows = self._query(
+                "SELECT c.configuration_id AS id, c.name, c.target_budget, c.created_at, "
+                "i.component_id FROM pc_configurations AS c "
+                "LEFT JOIN configuration_items AS i ON i.configuration_id = c.configuration_id "
+                "WHERE c.user_id = %s "
+                "ORDER BY c.created_at DESC, c.configuration_id DESC, i.configuration_item_id",
+                (user_id,),
+            )
+            builds: list[dict] = []
+            for row in rows:
+                if not builds or builds[-1]["id"] != row["id"]:
+                    builds.append({
+                        "id": row["id"],
+                        "name": row["name"],
+                        "target_budget": row["target_budget"],
+                        "created_at": row["created_at"].isoformat(),
+                        "component_ids": [],
+                    })
+                # У пустой сборки LEFT JOIN даёт NULL. Повторные позиции сохраняем.
+                if row["component_id"] is not None:
+                    builds[-1]["component_ids"].append(row["component_id"])
+            return builds
         return [dict(r) for r in self._saved if r["user_id"] == user_id][::-1]
 
     def delete_build(self, user_id: int, build_id: int) -> bool:
