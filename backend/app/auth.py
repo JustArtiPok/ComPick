@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 import uuid
+from contextlib import closing
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -129,13 +130,28 @@ class AuthStore:
     def save_build(self, user_id: int, name: str,
                    component_ids: list[int], budget: int | None) -> dict:
         if self._use_db:
-            cfg_id = self._query(
-                "INSERT INTO pc_configurations (user_id, name, target_budget) "
-                "VALUES (%s, %s, %s)", (user_id, name, budget), fetch="insert")
-            for cid in component_ids:
-                self._query(
-                    "INSERT INTO configuration_items (configuration_id, component_id) "
-                    "VALUES (%s, %s)", (cfg_id, cid), fetch="insert")
+            # Сборка и все её позиции должны сохраняться одной транзакцией.
+            conn = self._connect()
+            try:
+                conn.start_transaction()
+                with closing(conn.cursor()) as cur:
+                    cur.execute(
+                        "INSERT INTO pc_configurations (user_id, name, target_budget) "
+                        "VALUES (%s, %s, %s)", (user_id, name, budget),
+                    )
+                    cfg_id = cur.lastrowid
+                    if component_ids:
+                        cur.executemany(
+                            "INSERT INTO configuration_items (configuration_id, component_id) "
+                            "VALUES (%s, %s)",
+                            [(cfg_id, cid) for cid in component_ids],
+                        )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.close()
             return {"id": cfg_id, "name": name}
         record = {
             "id": len(self._saved) + 1, "user_id": user_id, "name": name,
