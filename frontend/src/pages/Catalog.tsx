@@ -1,8 +1,11 @@
+import FavoriteButton from '@/components/FavoriteButton'
+import { useFavorites } from '@/lib/useFavorites'
+import { Heart } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import BackToTop from '@/components/BackToTop'
 import { useResource } from '@/lib/useResource'
 import { LoadingError } from '@/components/LoadingViews'
-import { Link, useLocation } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { catalogPrice, catalogSpec, selectCatalog, specValues } from '@/lib/catalog'
 import { api } from '@/lib/api'
 import { moveCardLight } from '@/lib/cardLight'
@@ -59,14 +62,22 @@ function CatalogSkeleton() {
 const inputClass = 'min-h-11 w-full rounded-lg border border-border bg-card px-3 py-2 text-sm outline-none focus:border-link'
 
 export default function Catalog() {
-  const { state, key } = useLocation()
+  const { state, key, search } = useLocation()
   const query = typeof state?.headerSearch === 'string' ? state.headerSearch : ''
-  return <CatalogContent key={query ? key : 'catalog'} initialQuery={query} />
+  const favorites = new URLSearchParams(search).get('favorites') === '1'
+  const category = CATEGORIES.find(value => value === state?.category) ?? 'processor'
+  return <CatalogContent key={key} initialQuery={query} favorites={favorites} category={category} />
 }
 
-function CatalogContent({ initialQuery }: { initialQuery: string }) {
+function CatalogContent({ initialQuery, favorites, category }: {
+  initialQuery: string
+  favorites: boolean
+  category: Category
+}) {
+  const navigate = useNavigate()
+  const { ids, toggle, error } = useFavorites()
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const [tab, setTab] = useState<Category | undefined>(initialQuery ? undefined : 'processor')
+  const [tab, setTab] = useState<Category | undefined>(initialQuery || favorites ? undefined : category)
   const [q, setQ] = useState(initialQuery)
   const [brand, setBrand] = useState('')
   const [minPrice, setMinPrice] = useState('')
@@ -75,9 +86,15 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
   const [specFilter, setSpecFilter] = useState('')
   const load = useCallback((signal: AbortSignal) => api.listComponents({ category: tab }, signal), [tab])
   const { data, loading, failed, retry } = useResource(load)
-  const items = data?.items ?? EMPTY_ITEMS
+  const allItems = data?.items ?? EMPTY_ITEMS
+  const items = useMemo(() => favorites ? allItems.filter(item => ids.has(item.id)) : allItems,
+    [favorites, allItems, ids])
 
   function changeCategory(category: Category) {
+    if (favorites) {
+      navigate('/catalog', { state: { category } })
+      return
+    }
     setTab(category)
     resetFilters()
   }
@@ -102,11 +119,19 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-8">
-      <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-foreground focus:outline-none">
-        Каталог комплектующих
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-bold tracking-tight text-foreground focus:outline-none">
+          {favorites ? 'Избранное' : 'Каталог комплектующих'}
+        </h1>
+        <Link to={favorites ? '/catalog' : '/catalog?favorites=1'}
+          className="cp-action inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-brand hover:bg-brand-tint">
+          <Heart size={18} fill={ids.size ? 'currentColor' : 'none'} aria-hidden="true" />
+          {favorites ? 'В каталог' : `Избранное · ${ids.size}`}
+        </Link>
+      </div>
+      {error && <p role="alert" className="mt-3 text-sm text-negative">{error}</p>
       <p className="mt-2 max-w-[75ch] text-sm leading-6 text-muted-foreground">
-        {tab ? 'Фильтры работают по уже загруженной категории.' : 'Поиск по всем категориям.'} Для памяти показываем цену одной планки; цена магазинного комплекта указана отдельно.
+        {favorites ? 'Детали из всех категорий, сохранённые в этом браузере.' : tab ? 'Фильтры работают по уже загруженной категории.' : 'Поиск по всем категориям.'} Для памяти указаны цены за одну планку и за комплект.
       </p>
 
       <div className="mt-6 grid min-w-0 gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
@@ -171,11 +196,11 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
           {loading ? <CatalogSkeleton /> : !failed ? (
             <ul className="cp-loaded mt-3 grid gap-4 xl:grid-cols-2">
               {visible.map((component) => {
-                const detailUrl = `/catalog/${component.id}`
+                const detailUrl = `/catalog/${component.id}${favorites ? '?favorites=1' : ''}`
                 const status = freshness(component)
                 const isSingleModule = component.category === 'memory' && (component.modules_count ?? 1) === 1
                 return (
-                  <li key={component.id} onPointerMove={moveCardLight} className="cp-card relative isolate min-w-0 rounded-xl border border-border p-4">
+                  <li key={component.id} onPointerMove={moveCardLight} className="cp-card relative isolate flex min-w-0 flex-col rounded-xl border border-border p-4">
                     <div className="flex min-w-0 items-start gap-3">
                       <ComponentImage src={component.image_url} alt={component.name} category={component.category} className="h-20 w-20 sm:h-24 sm:w-24" />
                       <div className="min-w-0 flex-1">
@@ -200,13 +225,20 @@ function CatalogContent({ initialQuery }: { initialQuery: string }) {
                         <p>{COMPONENT_GUIDES[component.category].saving}</p>
                       </div>
                     </details>
-                    <Link to={detailUrl} className="cp-action relative z-20 mt-2 flex min-h-11 w-full items-center justify-center rounded-lg border border-border px-4 py-2 text-center text-sm font-medium text-foreground hover:bg-muted">
-                      Характеристики и цены
-                    </Link>
+                    <div className="relative z-20 mt-auto flex gap-2 pt-2">
+                      <Link to={detailUrl} className="cp-action flex min-h-11 min-w-0 flex-1 items-center justify-center rounded-lg border border-border px-2 py-2 text-center text-sm font-medium text-foreground hover:bg-muted">
+                        Характеристики и цены
+                      </Link>
+                      <FavoriteButton item={component} active={ids.has(component.id)} toggle={toggle} />
+                    </div>
                   </li>
                 )
               })}
-              {visible.length === 0 && <li className="py-8 text-center text-sm text-muted-foreground sm:col-span-2">По этим фильтрам деталей не нашлось. Сбросьте фильтры и попробуйте снова.</li>}
+              {visible.length === 0 && <li className="py-8 text-center text-sm text-muted-foreground col-span-full">
+                {favorites && !items.length
+                  ? <Link to="/catalog" className="cp-link text-link">Здесь пока пусто. Откройте каталог и нажмите на сердечко рядом с деталью.</Link>
+                  : 'По этим фильтрам деталей не нашлось. Сбросьте фильтры и попробуйте снова.'}
+              </li>}
             </ul>
           ) : null}
         </section>

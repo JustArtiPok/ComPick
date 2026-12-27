@@ -1,5 +1,7 @@
+import FavoriteButton from '@/components/FavoriteButton'
+import { useFavorites } from '@/lib/useFavorites'
 import NotFound from '@/pages/NotFound'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { DetailSkeleton, LoadingError } from '@/components/LoadingViews'
 import { useComponentDetail } from '@/lib/useResource'
 import { CATEGORY_LABEL, formatPrice } from '@/lib/labels'
@@ -59,6 +61,9 @@ function updatedLabel(o: { updated_at: string; is_stale: boolean; is_demo: boole
 }
 
 export default function ComponentDetail() {
+  const { ids, toggle, error } = useFavorites()
+  const [params] = useSearchParams()
+  const fromFavorites = params.get('favorites') === '1'
   const { id } = useParams<{ id: string }>()
   const { data: item, sortedOffers: offers, failed, notFound, retry } = useComponentDetail(id)
 
@@ -78,7 +83,9 @@ export default function ComponentDetail() {
   return (
     <main className="cp-loaded mx-auto max-w-6xl px-4 py-8">
       <nav className="text-sm text-muted-foreground" aria-label="Хлебные крошки">
-        <Link to="/catalog" className="cp-link hover:text-foreground">Каталог</Link>
+        <Link to={fromFavorites ? '/catalog?favorites=1' : '/catalog'} className="cp-link hover:text-foreground">
+          {fromFavorites ? 'Избранное' : 'Каталог'}
+        </Link>
         {' / '}
         {CATEGORY_LABEL[item.category]}
       </nav>
@@ -86,6 +93,12 @@ export default function ComponentDetail() {
       <p className="mt-1 text-sm text-muted-foreground">
         {CATEGORY_LABEL[item.category]} · {item.brand}
       </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <FavoriteButton item={item} active={ids.has(item.id)} toggle={toggle} labeled />
+        <Link to="/catalog?favorites=1" className="cp-link text-sm font-medium text-link">Избранное · {ids.size}</Link>
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm text-negative">{error}</p>}
 
       <section className="mt-5 grid min-w-0 gap-5 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:p-5">
         <ComponentImage src={item.image_url} alt={item.name} category={item.category} className="h-32 w-32 sm:h-36 sm:w-36" />
