@@ -129,7 +129,7 @@ function CatalogContent({ initialQuery, favorites, category }: {
           {favorites ? 'В каталог' : `Избранное · ${ids.size}`}
         </Link>
       </div>
-      {error && <p role="alert" className="mt-3 text-sm text-negative">{error}</p>
+      {error && <p role="alert" className="mt-3 text-sm text-negative">{error}</p>}
       <p className="mt-2 max-w-[75ch] text-sm leading-6 text-muted-foreground">
         {favorites ? 'Детали из всех категорий, сохранённые в этом браузере.' : tab ? 'Фильтры работают по уже загруженной категории.' : 'Поиск по всем категориям.'} Для памяти указаны цены за одну планку и за комплект.
       </p>
