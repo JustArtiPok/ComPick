@@ -1,3 +1,4 @@
+import NotFound from '@/pages/NotFound'
 import { Link, useParams } from 'react-router'
 import { DetailSkeleton, LoadingError } from '@/components/LoadingViews'
 import { useComponentDetail } from '@/lib/useResource'
@@ -59,12 +60,13 @@ function updatedLabel(o: { updated_at: string; is_stale: boolean; is_demo: boole
 
 export default function ComponentDetail() {
   const { id } = useParams<{ id: string }>()
-  const { data: item, sortedOffers: offers, failed, retry } = useComponentDetail(id)
+  const { data: item, sortedOffers: offers, failed, notFound, retry } = useComponentDetail(id)
 
-  if (!id || failed) {
+  if (!id || notFound) return <NotFound component />
+  if (failed) {
     return (
       <main className="mx-auto max-w-6xl px-4 py-8">
-        <LoadingError message="Деталь не найдена или сервер недоступен." retry={retry} />
+        <LoadingError message="Не удалось загрузить информацию о детали." retry={retry} />
         <Link to="/catalog" className="cp-link mt-4 inline-block text-sm text-link hover:underline">
           ← Назад в каталог
         </Link>

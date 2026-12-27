@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
 
 type Loader<T> = (signal: AbortSignal) => Promise<T>
 
@@ -12,6 +12,7 @@ export function useResource<T>(load: Loader<T> | null) {
     attempt: number
     data?: T
     failed: boolean
+    notFound?: boolean
   } | null>(null)
 
   useEffect(() => {
@@ -22,8 +23,11 @@ export function useResource<T>(load: Loader<T> | null) {
       .then((data) => {
         if (!signal.aborted) setResult({ load, attempt, data, failed: false })
       })
-      .catch(() => {
-        if (!signal.aborted) setResult({ load, attempt, failed: true })
+      .catch((error: unknown) => {
+        if (!signal.aborted) setResult({
+          load, attempt, failed: true,
+          notFound: error instanceof ApiError && error.status === 404,
+        })
       })
     return () => controller.abort()
   }, [load, attempt])
@@ -32,6 +36,7 @@ export function useResource<T>(load: Loader<T> | null) {
   return {
     data: current?.data,
     loading: load !== null && current === null,
+    notFound: current?.notFound ?? false,
     failed: current?.failed ?? false,
     retry: () => setAttempt((value) => value + 1),
   }

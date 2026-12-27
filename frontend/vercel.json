@@ -1,6 +1,8 @@
 {
   "routes": [
     { "handle": "filesystem" },
-    { "src": "/.*", "dest": "/index.html" }
+    { "src": "^/$", "dest": "/index.html" },
+    { "src": "^/(share|configurator|configurator/replace/[^/]+|catalog|catalog/[^/]+|builds|help|help/data|login|account)/?$", "dest": "/index.html" },
+    { "src": "/.*", "dest": "/index.html", "status": 404 }
   ]
 }

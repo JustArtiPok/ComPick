@@ -1,3 +1,4 @@
+import NotFound from '@/pages/NotFound'
 import SharedBuild from '@/pages/SharedBuild'
 import { Routes, Route } from 'react-router'
 import SiteHeader from '@/components/SiteHeader'
@@ -30,6 +31,7 @@ export default function App() {
         <Route path="/help/data" element={<AboutData />} />
         <Route path="/login" element={<Login />} />
         <Route path="/account" element={<Account />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </div>
   )

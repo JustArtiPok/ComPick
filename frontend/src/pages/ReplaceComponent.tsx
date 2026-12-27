@@ -1,3 +1,4 @@
+import NotFound from '@/pages/NotFound'
 import { useCallback, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { useResource } from '@/lib/useResource'
@@ -63,7 +64,8 @@ const EMPTY_CANDIDATES: Candidate[] = []
 export default function ReplaceComponent() {
   const { category } = useParams<{ category: Category }>()
   const buildId = sessionStorage.getItem('compick.buildId')
-  if (!category || !buildId) return <Navigate to="/configurator" replace />
+  if (!category || !Object.prototype.hasOwnProperty.call(CATEGORY_LABEL, category)) return <NotFound />
+  if (!buildId) return <Navigate to="/configurator" replace />
   return <Replacement key={category} category={category} buildId={buildId} />
 }
 
