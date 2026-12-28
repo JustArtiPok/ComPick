@@ -68,6 +68,13 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
 }
 
 export const api = {
+  checkStorage(signal: AbortSignal) {
+    return request<{
+      account_storage?: 'mysql' | 'memory'
+      users_table?: 'ok' | 'unavailable' | 'query_failed'
+    }>('/health?check_storage=true', { signal, cache: 'no-store' })
+  },
+
   listComponents(params: { category?: Category; q?: string } = {}, signal?: AbortSignal) {
     const sp = new URLSearchParams()
     if (params.category) sp.set('category', params.category)

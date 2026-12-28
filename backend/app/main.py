@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import FastAPI, Header, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -513,6 +513,10 @@ def delete_my_build(build_id: int, authorization: str | None = Header(default=No
 
 
 @app.get("/health")
-def health():
-    return {"status": "ok", "components": len(catalog), "builds": len(builds),
-            "data_source": DATA_SOURCE}
+def health(response: Response, check_storage: bool = False):
+    response.headers["Cache-Control"] = "no-store"
+    result = {"status": "ok", "components": len(catalog), "builds": len(builds),
+              "data_source": DATA_SOURCE, "account_storage": auth_store.account_storage}
+    if check_storage:
+        result["users_table"] = auth_store.check_users_table()
+    return result

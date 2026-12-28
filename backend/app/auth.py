@@ -53,6 +53,25 @@ class AuthStore:
         except Exception:  # noqa: BLE001 — демо-режим без БД
             self._use_db = False
 
+    @property
+    def account_storage(self) -> str:
+        return "mysql" if self._use_db else "memory"
+
+    def check_users_table(self) -> str:
+        """Проверка без чтения записей и без смены хранилища текущего процесса."""
+        try:
+            from .db import get_connection
+            conn = get_connection(connection_timeout=3)
+        except Exception:  # noqa: BLE001 — в публичном ответе нет деталей подключения
+            return "unavailable"
+        try:
+            with closing(conn), closing(conn.cursor()) as cur:
+                cur.execute("SELECT user_id, email, password_hash FROM users LIMIT 0")
+                cur.fetchall()
+        except Exception:  # noqa: BLE001 — ошибка схемы, доступа или запроса
+            return "query_failed"
+        return "ok"
+
     # ---------- низкоуровневый доступ к БД ----------
     def _query(self, sql: str, params: tuple = (), *, fetch: str = "all") -> Any:
         conn = self._connect()

@@ -13,11 +13,12 @@ import mysql.connector
 DATABASE = "ComPick"
 
 
-def get_connection():
+def get_connection(*, connection_timeout: int | None = None):
     return mysql.connector.connect(
         host=os.environ.get("MYSQL_HOST", "localhost"),
         port=int(os.environ.get("MYSQL_PORT", "3306")),
         user=os.environ.get("MYSQL_USER", "root"),
         password=os.environ.get("MYSQL_PWD", "1234"),
         database=DATABASE,
+        **({"connection_timeout": connection_timeout} if connection_timeout is not None else {}),
     )
