@@ -1,38 +1,62 @@
+import { lazy, Suspense } from 'react'
 import NotFound from '@/pages/NotFound'
-import SharedBuild from '@/pages/SharedBuild'
 import { Routes, Route } from 'react-router'
 import SiteHeader from '@/components/SiteHeader'
 import MetrikaTracker from '@/components/MetrikaTracker'
 import Home from '@/pages/Home'
-import Configurator from '@/pages/Configurator'
-import ReplaceComponent from '@/pages/ReplaceComponent'
-import Catalog from '@/pages/Catalog'
-import ComponentDetail from '@/pages/ComponentDetail'
-import ReadyBuilds from '@/pages/ReadyBuilds'
-import Help from '@/pages/Help'
-import AboutData from '@/pages/AboutData'
-import Login from '@/pages/Login'
-import Account from '@/pages/Account'
+
+function UnavailablePage() {
+  return (
+    <main role="alert" className="mx-auto max-w-6xl px-4 py-12 text-foreground">
+      <p>Не удалось загрузить страницу. Проверьте соединение и обновите её.</p>
+      <button type="button" className="cp-action mt-4 rounded-lg bg-action px-4 py-3 text-white"
+        onClick={() => window.location.reload()}>
+        Обновить страницу
+      </button>
+    </main>
+  )
+}
+
+function pageLoadError() {
+  return { default: UnavailablePage }
+}
+
+const SharedBuild = lazy(() => import('@/pages/SharedBuild').catch(pageLoadError))
+const Configurator = lazy(() => import('@/pages/Configurator').catch(pageLoadError))
+const ReplaceComponent = lazy(() => import('@/pages/ReplaceComponent').catch(pageLoadError))
+const Catalog = lazy(() => import('@/pages/Catalog').catch(pageLoadError))
+const ComponentDetail = lazy(() => import('@/pages/ComponentDetail').catch(pageLoadError))
+const ReadyBuilds = lazy(() => import('@/pages/ReadyBuilds').catch(pageLoadError))
+const Help = lazy(() => import('@/pages/Help').catch(pageLoadError))
+const AboutData = lazy(() => import('@/pages/AboutData').catch(pageLoadError))
+const Login = lazy(() => import('@/pages/Login').catch(pageLoadError))
+const Account = lazy(() => import('@/pages/Account').catch(pageLoadError))
 
 export default function App() {
   return (
     <div className="min-h-dvh bg-background">
       <MetrikaTracker />
       <SiteHeader />
-      <Routes>
-        <Route path="/share" element={<SharedBuild />} />
-        <Route path="/" element={<Home />} />
-        <Route path="/configurator" element={<Configurator />} />
-        <Route path="/configurator/replace/:category" element={<ReplaceComponent />} />
-        <Route path="/catalog" element={<Catalog />} />
-        <Route path="/catalog/:id" element={<ComponentDetail />} />
-        <Route path="/builds" element={<ReadyBuilds />} />
-        <Route path="/help" element={<Help />} />
-        <Route path="/help/data" element={<AboutData />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/account" element={<Account />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
+      <Suspense fallback={
+        <main role="status" className="mx-auto max-w-6xl px-4 py-8 text-sm text-muted-foreground">
+          Загружаем страницу…
+        </main>
+      }>
+        <Routes>
+          <Route path="/share" element={<SharedBuild />} />
+          <Route path="/" element={<Home />} />
+          <Route path="/configurator" element={<Configurator />} />
+          <Route path="/configurator/replace/:category" element={<ReplaceComponent />} />
+          <Route path="/catalog" element={<Catalog />} />
+          <Route path="/catalog/:id" element={<ComponentDetail />} />
+          <Route path="/builds" element={<ReadyBuilds />} />
+          <Route path="/help" element={<Help />} />
+          <Route path="/help/data" element={<AboutData />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/account" element={<Account />} />
+          <Route path="*" element={<NotFound />} />
+        </Routes>
+      </Suspense>
     </div>
   )
 }
