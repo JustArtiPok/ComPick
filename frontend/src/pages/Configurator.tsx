@@ -22,6 +22,66 @@ import type {
   Component,
 } from '@/types/api'
 
+// Формула CompatibilityService.calculateRequiredPower на сервере.
+const BASE_OTHER_WATTS = 100
+
+function PowerChart({ items }: { items: Build['items'] }) {
+  if (!items.processor && !items.video_card) return null
+
+  const cpu = items.processor?.component.power_draw_wt ?? 0
+  const gpu = items.video_card?.component.power_draw_wt ?? 0
+  const total = cpu + gpu + BASE_OTHER_WATTS
+  const capacity = items.power_supply?.component.wattage
+  const minimum = Math.floor(total * 1.2)
+  const recommended = Math.floor(total * 1.3)
+  const segments = [
+    { label: 'Процессор', watts: cpu, color: '#8272f5' },
+    { label: 'Видеокарта', watts: gpu, color: '#14b8a6' },
+    { label: 'Остальные узлы', watts: BASE_OTHER_WATTS, color: '#f5ad42' },
+  ]
+  const cpuEnd = (cpu / total) * 100
+  const gpuEnd = ((cpu + gpu) / total) * 100
+  const ring = `conic-gradient(${segments[0].color} 0 ${cpuEnd}%, ${segments[1].color} ${cpuEnd}% ${gpuEnd}%, ${segments[2].color} ${gpuEnd}% 100%)`
+
+  return (
+    <section className="rounded-xl border border-border bg-card p-5 max-sm:p-3">
+      <h2 className="text-sm font-semibold text-foreground">Энергопотребление сборки</h2>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+        <div className="grid size-28 shrink-0 place-items-center rounded-full" style={{ background: ring }}>
+          <div className="flex size-[88px] flex-col items-center justify-center rounded-full bg-card">
+            <span className="text-lg font-bold tabular-nums text-foreground">{total} Вт</span>
+            <span className="text-xs text-muted-foreground">Расчёт</span>
+          </div>
+        </div>
+        <ul className="min-w-0 flex-[1_1_11rem] space-y-2 text-xs">
+          {segments.map(({ label, watts, color }) => (
+            <li key={label} className="flex items-center gap-2">
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
+              <span className="text-muted-foreground">{label}</span>
+              <span className="ml-auto whitespace-nowrap font-medium tabular-nums text-foreground">{watts} Вт</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        На плату, память, накопители и охлаждение заложено {BASE_OTHER_WATTS} Вт.
+        Фактическое потребление зависит от нагрузки.
+      </p>
+      <div className="mt-4 border-t border-border pt-3 text-xs">
+        {capacity ? (
+          <div className="flex flex-wrap justify-between gap-1 font-medium">
+            <span>Блок питания {capacity} Вт</span>
+            <span className={capacity < minimum ? 'text-negative' : capacity < recommended ? 'text-caution' : 'text-positive'}>
+              {capacity < total ? `Не хватает ${total - capacity} Вт` : `Запас ${capacity - total} Вт`}
+            </span>
+          </div>
+        ) : null}
+        <p className="mt-1 text-muted-foreground">С запасом 30 % рекомендуем БП от {recommended} Вт.</p>
+      </div>
+    </section>
+  )
+}
+
 type Notice = {
   kind: 'success' | 'warning' | 'error'
   text: string
@@ -407,12 +467,6 @@ export default function Configurator() {
   const cpu = build?.items.processor?.component
   const mb = build?.items.motherboard?.component
   const ram = build?.items.memory?.component
-  const psu = build?.items.power_supply?.component
-  const load = useMemo(
-    () => parts.reduce((sum, item) => sum + (item?.component.power_draw_wt ?? 0), 0),
-    [parts],
-  )
-
   /** Предупреждения по детали: backend пишет в component пару «A ↔ B» */
   const warningsFor = useCallback(
     (name: string): CompatibilityWarning[] =>
@@ -1026,28 +1080,9 @@ export default function Configurator() {
                 </li>
               ) : null}
             </ul>
-            {psu && (
-              <div className="mt-4">
-                <div className="flex justify-between text-sm">
-                  <span className="font-medium text-foreground">Мощность блока питания</span>
-                  <span className="text-muted-foreground">{load} из {psu.wattage} Вт</span>
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-divider">
-                  <div
-                    className={`h-full rounded-full ${
-                      psu.wattage && load / psu.wattage <= 0.8 ? 'bg-positive' : 'bg-caution'
-                    }`}
-                    style={{ width: `${Math.min(100, psu.wattage ? (load / psu.wattage) * 100 : 0)}%` }}
-                  />
-                </div>
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  {psu.wattage && psu.wattage - load >= psu.wattage * 0.3
-                    ? `Запас больше ${Math.round(((psu.wattage - load) / psu.wattage) * 100)} %`
-                    : 'Запас мощности мал — рекомендуем блок помощнее'}
-                </p>
-              </div>
-            )}
           </div>
+
+          <PowerChart items={build.items} />
 
           {prices.loading && <PriceSkeleton />}
           {prices.failed && <LoadingError message="Не удалось получить цены." retry={prices.retry} />}
