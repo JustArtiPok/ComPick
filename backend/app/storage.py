@@ -11,6 +11,13 @@ from .domain import Component
 from .services.compatibility import CompatibilityService
 from .services.recommendation import RecommendationService
 
+try:
+    from mysql.connector import Error as MySQLError
+except ImportError:
+    # Локальный деморежим без установленного драйвера.
+    MySQLError = ImportError
+
+STORAGE_ERRORS = (MySQLError, ImportError, OSError, ValueError, KeyError, TypeError)
 logger = logging.getLogger(__name__)
 RETRY_SECONDS = 30
 compat = CompatibilityService()
@@ -36,7 +43,7 @@ def load_mysql() -> Storage:
 def initial_storage() -> Storage:
     try:
         return load_mysql()
-    except Exception as exc:
+    except STORAGE_ERRORS as exc:
         logger.warning("MySQL недоступна (%s), повтор через %s с", type(exc).__name__, RETRY_SECONDS)
         catalog = build_catalog()
         return Storage(auth_store, catalog, RecommendationService(catalog, compat))
@@ -63,11 +70,11 @@ async def reconnect(stop: asyncio.Event) -> None:
         try:
             await asyncio.wait_for(stop.wait(), timeout=RETRY_SECONDS)
             return
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
         try:
             candidate = await asyncio.to_thread(load_mysql)
-        except Exception as exc:
+        except STORAGE_ERRORS as exc:
             logger.debug("MySQL пока недоступна (%s)", type(exc).__name__)
             continue
         if not stop.is_set():
