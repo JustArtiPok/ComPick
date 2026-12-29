@@ -1,8 +1,9 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import NotFound from '@/pages/NotFound'
-import { Routes, Route } from 'react-router'
+import { Routes, Route, useLocation } from 'react-router'
 import SiteHeader from '@/components/SiteHeader'
 import MetrikaTracker from '@/components/MetrikaTracker'
+import { metadata } from '@/seo'
 import Home from '@/pages/Home'
 
 function UnavailablePage() {
@@ -33,6 +34,31 @@ const Login = lazy(() => import('@/pages/Login').catch(pageLoadError))
 const Account = lazy(() => import('@/pages/Account').catch(pageLoadError))
 
 export default function App() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    const { title, description, robots, url } = metadata(pathname)
+    document.title = title
+    for (const [key, value] of Object.entries({
+      description, robots, 'og:title': title, 'og:description': description, 'og:url': url,
+    })) {
+      const attr = key.startsWith('og:') ? 'property' : 'name'
+      const tag = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`) ?? document.createElement('meta')
+      if (!value) {
+        tag.remove()
+        continue
+      }
+      tag.setAttribute(attr, key)
+      tag.content = value
+      if (!tag.isConnected) document.head.append(tag)
+    }
+    const canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]') ?? document.createElement('link')
+    if (url) {
+      canonical.rel = 'canonical'
+      canonical.href = url
+      if (!canonical.isConnected) document.head.append(canonical)
+    } else canonical.remove()
+  }, [pathname])
+
   return (
     <div className="min-h-dvh bg-background">
       <MetrikaTracker />

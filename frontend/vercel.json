@@ -1,8 +1,40 @@
 {
   "routes": [
-    { "handle": "filesystem" },
-    { "src": "^/$", "dest": "/index.html" },
-    { "src": "^/(share|configurator|configurator/replace/[^/]+|catalog|catalog/[^/]+|builds|help|help/data|login|account)/?$", "dest": "/index.html" },
-    { "src": "/.*", "dest": "/index.html", "status": 404 }
+    {
+      "handle": "filesystem"
+    },
+    {
+      "src": "^/$",
+      "dest": "/index.html"
+    },
+    {
+      "src": "^/configurator/?$",
+      "dest": "/configurator.html"
+    },
+    {
+      "src": "^/catalog/?$",
+      "dest": "/catalog.html"
+    },
+    {
+      "src": "^/builds/?$",
+      "dest": "/builds.html"
+    },
+    {
+      "src": "^/help/?$",
+      "dest": "/help.html"
+    },
+    {
+      "src": "^/help/data/?$",
+      "dest": "/help-data.html"
+    },
+    {
+      "src": "^/(share|configurator/replace/[^/]+|catalog/[^/]+|login|account)/?$",
+      "dest": "/app.html"
+    },
+    {
+      "src": "/.*",
+      "dest": "/app.html",
+      "status": 404
+    }
   ]
 }

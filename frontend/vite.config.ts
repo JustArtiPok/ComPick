@@ -1,3 +1,4 @@
+import { seoPages } from './seoPages'
 import path from "path"
 import { existsSync } from "node:fs"
 import { spawn, type ChildProcess } from "node:child_process"
@@ -71,7 +72,7 @@ function backendDevServer(): Plugin {
 export default defineConfig({
   // При перезагрузке вложенных страниц на Vercel ресурсы нужны от корня сайта.
   base: process.env.VERCEL ? "/" : "./",
-  plugins: [backendDevServer(), inspectAttr(), react()],
+  plugins: [backendDevServer(), inspectAttr(), react(), seoPages()],
   server: {
     port: 3000,
     proxy: {
