@@ -1,6 +1,6 @@
 import ShareBuild from '@/components/ShareBuild'
 import { buildParts } from '@/lib/shareBuild'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, Pin, Undo2, X } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router'
 import { api, ApiError } from '@/lib/api'
@@ -85,6 +85,54 @@ function PowerChart({ items }: { items: Build['items'] }) {
 type Notice = {
   kind: 'success' | 'warning' | 'error'
   text: string
+}
+
+function missingBuild(error: unknown) {
+  if (!(error instanceof ApiError) || error.status !== 404) return false
+  try {
+    return JSON.parse(error.message.slice('404: '.length)).detail === 'сборка не найдена'
+  } catch {
+    return false
+  }
+}
+
+function recommendationErrorMessage(error: unknown) {
+  if (missingBuild(error)) return 'Сервер потерял временную сборку. Повторите подбор.'
+  if (error instanceof ApiError) {
+    if (error.status === 404) return 'Назначение или закреплённая деталь больше недоступны. Проверьте выбор.'
+    if (error.status === 400 || error.status === 422) return 'Проверьте параметры подбора и бюджет.'
+    return `Ошибка сервера (${error.status}). Повторите подбор.`
+  }
+  return 'Сервер не ответил. Проверьте соединение и повторите подбор.'
+}
+
+async function updateRecommendation(
+  id: string,
+  request: (buildId: string) => ReturnType<typeof api.recommendForBuild>,
+  previousIds: string[],
+  isCurrent: () => boolean,
+) {
+  for (let attempt = 0; isCurrent(); attempt++) {
+    try {
+      return await request(id)
+    } catch (error) {
+      if (missingBuild(error)) break
+      const temporary = error instanceof TypeError ||
+        (error instanceof ApiError && [502, 503, 504].includes(error.status))
+      if (attempt || !temporary) throw error
+      await new Promise(resolve => window.setTimeout(resolve, 600))
+    }
+  }
+
+  if (!isCurrent()) return
+  const fresh = await api.createBuild()
+  if (!isCurrent()) return
+  const response = await request(fresh.id)
+  // Если ограничений слишком много, оставляем исходный состав вместо пустой сборки.
+  if (!response.items.length && previousIds.length && isCurrent()) {
+    response.build = await api.setBuildComponents(fresh.id, previousIds)
+  }
+  return response
 }
 
 function saveErrorMessage(error: unknown): string {
@@ -197,7 +245,7 @@ export default function Configurator() {
   )
   const [alternatives, setAlternatives] = useState<Partial<Record<Category, Alternative[]>>>({})
   const [selectedPriceId, showPrices] = useState<string>()
-  const [recommendationFailed, setRecommendationFailed] = useState(false)
+  const [recommendationError, setRecommendationError] = useState('')
   const [retryNumber, setRetryNumber] = useState(0)
   const [orderOpen, setOrderOpen] = useState(false)
   const [loginRequired, setLoginRequired] = useState(false)
@@ -258,6 +306,29 @@ export default function Configurator() {
     sessionStorage.setItem('compick.budget', String(budget))
   }, [purposes, budget])
 
+  const componentIdsForSave = useCallback((): string[] => {
+    if (!build) return []
+    const ids: string[] = []
+    for (const [category, item] of Object.entries(build.items)) {
+      if (!item) continue
+      if (category === 'memory') {
+        const kitSize = Math.max(1, item.component.modules_count ?? 1)
+        const quantity = item.quantity ?? kitSize
+        const records = Math.max(1, Math.round(quantity / kitSize))
+        ids.push(...Array.from({ length: records }, () => item.component.id))
+      } else if (category === 'storage') {
+        ids.push(...Array.from({ length: item.quantity ?? 1 }, () => item.component.id))
+      } else {
+        ids.push(item.component.id)
+      }
+    }
+    for (const item of (build.storage_items ?? []).slice(1)) {
+      ids.push(...Array.from({ length: item.quantity ?? 1 }, () => item.component.id))
+    }
+    return ids
+  }, [build])
+
+  const snapshotIds = useEffectEvent(() => componentIdsForSave())
   const buildId = build?.id
   // Скрываем предыдущий расчёт до отрисовки уже изменённых параметров.
   useLayoutEffect(() => {
@@ -271,16 +342,25 @@ export default function Configurator() {
     const version = ++recommendationVersion.current
     setIsRecommending(true)
     const timer = window.setTimeout(() => {
-      api.recommendForBuild(buildId, purposes, budget, lockedComponentIds, memoryCapacityGb)
+      updateRecommendation(
+        buildId,
+        id => api.recommendForBuild(id, purposes, budget, lockedComponentIds, memoryCapacityGb),
+        snapshotIds(),
+        () => recommendationVersion.current === version,
+      )
         .then((response) => {
-          if (recommendationVersion.current !== version) return
-          setRecommendationFailed(false)
+          if (!response || recommendationVersion.current !== version) return
+          if (response.build.id !== buildId) {
+            sessionStorage.setItem('compick.buildId', response.build.id)
+            skipNextRecommendation.current = true
+          }
+          setRecommendationError('')
           setBuild(response.build)
           setNotice(response.message ? { kind: 'warning', text: response.message } : null)
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           if (recommendationVersion.current === version) {
-            setRecommendationFailed(true)
+            setRecommendationError(recommendationErrorMessage(error))
             setNotice(null)
           }
         })
@@ -347,28 +427,6 @@ export default function Configurator() {
       setEditingParts(false)
     }
   }
-
-  const componentIdsForSave = useCallback((): string[] => {
-    if (!build) return []
-    const ids: string[] = []
-    for (const [category, item] of Object.entries(build.items)) {
-      if (!item) continue
-      if (category === 'memory') {
-        const kitSize = Math.max(1, item.component.modules_count ?? 1)
-        const quantity = item.quantity ?? kitSize
-        const records = Math.max(1, Math.round(quantity / kitSize))
-        ids.push(...Array.from({ length: records }, () => item.component.id))
-      } else if (category === 'storage') {
-        ids.push(...Array.from({ length: item.quantity ?? 1 }, () => item.component.id))
-      } else {
-        ids.push(item.component.id)
-      }
-    }
-    for (const item of (build.storage_items ?? []).slice(1)) {
-      ids.push(...Array.from({ length: item.quantity ?? 1 }, () => item.component.id))
-    }
-    return ids
-  }, [build])
 
   // Смена закрепления при удалении и отмене не должна запускать автоподбор.
   function applyEditedBuild(next: Build, locks: string[]) {
@@ -731,9 +789,9 @@ export default function Configurator() {
         )}
       </details>
 
-      {recommendationFailed && !isRecommending && (
+      {recommendationError && !isRecommending && (
         <LoadingError
-          message="Не удалось обновить подбор. Показана предыдущая сборка."
+          message={recommendationError}
           retry={() => setRetryNumber((value) => value + 1)}
         />
       )}
