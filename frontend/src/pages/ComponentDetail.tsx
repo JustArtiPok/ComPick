@@ -101,7 +101,7 @@ export default function ComponentDetail() {
       {error && <p role="alert" className="mt-2 text-sm text-negative">{error}</p>}
 
       <section className="mt-5 grid min-w-0 gap-5 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:p-5">
-        <ComponentImage src={item.image_url} alt={item.name} category={item.category} className="h-32 w-32 sm:h-36 sm:w-36" />
+        <ComponentImage fullSize src={item.image_url} alt={item.name} category={item.category} className="h-32 w-32 sm:h-36 sm:w-36" />
         <div className="min-w-0">
           <h2 className="text-base font-semibold text-foreground">Зачем нужна эта деталь</h2>
           <p className="mt-2 max-w-[75ch] text-sm leading-6 text-muted-foreground">{COMPONENT_GUIDES[item.category].purpose}</p>
