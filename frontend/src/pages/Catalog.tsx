@@ -35,6 +35,31 @@ function freshness(c: Component) {
 
 const EMPTY_ITEMS: Component[] = []
 
+// Только публичный список товаров. Срок проверяется при входе в категорию.
+const CATALOG_TTL_MS = 60_000
+const catalogCache = new Map<Category | undefined, { items: Component[]; expiresAt: number }>()
+
+function cachedItems(category: Category | undefined) {
+  const now = Date.now()
+  const entry = catalogCache.get(category)
+  if (entry && entry.expiresAt > now) return entry.items
+  const full = catalogCache.get(undefined)
+  if (category && full && full.expiresAt > now) {
+    return full.items.filter(item => item.category === category)
+  }
+  return undefined
+}
+
+async function loadItems(category: Category | undefined, signal: AbortSignal) {
+  const { items } = await api.listComponents({ category }, signal)
+  if (!signal.aborted) {
+    // Полный ответ для поиска и избранного заменяет старые списки категорий.
+    if (!category) catalogCache.clear()
+    catalogCache.set(category, { items, expiresAt: Date.now() + CATALOG_TTL_MS })
+  }
+  return items
+}
+
 function CatalogSkeleton() {
   return (
     <div className="mt-3 grid gap-4 xl:grid-cols-2" aria-hidden="true">
@@ -84,9 +109,10 @@ function CatalogContent({ initialQuery, favorites, category }: {
   const [maxPrice, setMaxPrice] = useState('')
   const [sort, setSort] = useState('price-asc')
   const [specFilter, setSpecFilter] = useState('')
-  const load = useCallback((signal: AbortSignal) => api.listComponents({ category: tab }, signal), [tab])
-  const { data, loading, failed, retry } = useResource(load)
-  const allItems = data?.items ?? EMPTY_ITEMS
+  const cached = useMemo(() => cachedItems(tab), [tab])
+  const load = useCallback((signal: AbortSignal) => loadItems(tab, signal), [tab])
+  const { data, loading, failed, retry } = useResource(cached ? null : load)
+  const allItems = cached ?? data ?? EMPTY_ITEMS
   const items = useMemo(() => favorites ? allItems.filter(item => ids.has(item.id)) : allItems,
     [favorites, allItems, ids])
 
