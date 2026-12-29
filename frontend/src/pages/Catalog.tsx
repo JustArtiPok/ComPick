@@ -1,6 +1,6 @@
 import FavoriteButton from '@/components/FavoriteButton'
 import { useFavorites } from '@/lib/useFavorites'
-import { Heart } from 'lucide-react'
+import { Heart, Scale, X } from 'lucide-react'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import BackToTop from '@/components/BackToTop'
 import { useResource } from '@/lib/useResource'
@@ -31,6 +31,130 @@ function freshness(c: Component) {
   return stale
     ? { label: 'Не актуально', cls: 'bg-caution-tint text-caution' }
     : { label: 'Актуально', cls: 'bg-positive-tint text-positive' }
+}
+
+const COMPARE_LIMIT = 4
+
+type Metric = {
+  label: string
+  read: (item: Component) => string | number | null | undefined
+  unit?: string
+  best?: 'min' | 'max'
+}
+
+function comparisonRows(items: Component[]) {
+  const memory = items[0].category === 'memory'
+  const metrics: Metric[] = [
+    { label: memory ? 'Цена за планку' : 'Цена', read: catalogPrice, unit: '₽', best: 'min' },
+    { label: 'Цена комплекта', read: c => memory ? c.best_price : null, unit: '₽', best: 'min' },
+    { label: 'Источник цены', read: c => c.price_source?.store },
+    { label: 'Статус цены', read: c => freshness(c)?.label },
+    { label: 'Бренд', read: c => c.brand },
+    { label: 'Сокет', read: c => c.socket },
+    { label: 'Встроенная графика', read: c => c.has_integrated_gpu == null ? null : c.has_integrated_gpu ? 'Есть' : 'Нет' },
+    { label: 'TDP', read: c => c.tdp_watts, unit: 'Вт', best: 'min' },
+    { label: 'Длина', read: c => c.length_mm, unit: 'мм' },
+    { label: 'Тип памяти', read: c => c.memory_type },
+    { label: 'Слоты памяти', read: c => c.memory_slots, best: 'max' },
+    { label: 'Макс. объём ОЗУ', read: c => c.max_memory_gb, unit: 'ГБ', best: 'max' },
+    { label: 'Макс. частота ОЗУ', read: c => c.max_memory_frequency_mhz, unit: 'МГц', best: 'max' },
+    { label: 'Тип накопителя', read: c => c.storage_type },
+    { label: memory ? 'Объём планки' : 'Объём', read: c => c.capacity_gb, unit: 'ГБ', best: 'max' },
+    { label: 'Планок в комплекте', read: c => c.modules_count },
+    { label: 'Объём комплекта', read: c => memory && c.capacity_gb && c.modules_count
+      ? c.capacity_gb * c.modules_count : null, unit: 'ГБ', best: 'max' },
+    { label: 'Частота', read: c => c.frequency_mhz, unit: 'МГц', best: 'max' },
+    { label: 'Мощность', read: c => c.wattage, unit: 'Вт', best: 'max' },
+  ]
+  return metrics.flatMap(({ label, read, unit, best }) => {
+    const values = items.map(c => read(c) ?? null)
+    if (values.every(value => value === null)) return []
+    const numbers = values.filter((v): v is number => typeof v === 'number')
+    const winner = best && new Set(numbers).size > 1 ? Math[best](...numbers) : undefined
+    return [{ label, values, unit, winner, differs: new Set(values).size > 1 }]
+  })
+}
+
+function Comparison({ items, clear, remove }: {
+  items: Component[]
+  clear: () => void
+  remove: (id: string) => void
+}) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [differences, setDifferences] = useState(false)
+  const rows = comparisonRows(items).filter(row => !differences || row.differs)
+  const category = CATEGORY_PLURAL[items[0].category]
+  return (
+    <>
+      <div className="sticky bottom-3 z-30 mx-auto mt-4 flex w-fit max-w-[calc(100%-3.5rem)] max-sm:ml-0 flex-wrap items-center justify-center gap-2 rounded-2xl border border-border bg-card p-2 shadow-lg">
+        <span className="px-2 text-xs font-medium text-foreground" aria-live="polite">
+          {category} · {items.length} из {COMPARE_LIMIT}
+        </span>
+        <button type="button" className="cp-action min-h-11 rounded-xl bg-action px-4 text-sm font-semibold text-white hover:bg-action-hover"
+          onClick={() => dialog.current?.showModal()}>
+          {items.length === 1 ? 'Показать' : 'Сравнить'}
+        </button>
+        <button type="button" onClick={clear} className="cp-action min-h-11 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted">Очистить</button>
+      </div>
+      <dialog ref={dialog} aria-labelledby="compare-title" onClose={() => setDifferences(false)}
+        className="fixed inset-0 m-auto max-h-[88dvh] w-[min(96vw,62rem)] max-w-none overflow-hidden rounded-2xl border border-border bg-card text-foreground shadow-xl backdrop:bg-black/55">
+        <div className="flex max-h-[87dvh] flex-col">
+          <div className="flex items-center justify-between gap-2 px-4 pt-3">
+            <h2 id="compare-title" className="text-lg font-bold">Сравнение · {category}</h2>
+            <button type="button" aria-label="Закрыть сравнение" className="cp-action grid size-11 shrink-0 place-items-center rounded-lg hover:bg-muted" onClick={() => dialog.current?.close()}><X size={20} /></button>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 pb-3 text-xs">
+            {items.length > 1 ? (
+              <>
+                <label className="flex min-h-9 cursor-pointer items-center gap-2 font-medium">
+                  <input type="checkbox" checked={differences} onChange={event => setDifferences(event.target.checked)} />
+                  Только различия
+                </label>
+                <span className="text-muted-foreground">✓ Минимум для цены и TDP, максимум для объёма, частоты, слотов и мощности</span>
+              </>
+            ) : <p>Выберите ещё одну модель этой категории для сравнения.</p>}
+          </div>
+          <div className="overflow-auto overscroll-contain" tabIndex={0} role="region" aria-label="Характеристики моделей">
+            <table className="w-full border-separate border-spacing-0 text-left text-xs sm:text-sm">
+              <thead className="sticky top-0 z-20">
+                <tr>
+                  <th scope="col" className="sticky left-0 z-10 w-28 min-w-28 border-b border-border bg-card p-3 text-muted-foreground">Модель</th>
+                  {items.map(item => (
+                    <th scope="col" key={item.id} className="min-w-40 border-b border-border bg-card p-3 align-top sm:min-w-48">
+                      <div className="mb-2 flex items-start justify-between gap-2">
+                        <ComponentImage src={item.image_url} alt="" category={item.category} className="size-14" />
+                        <button type="button" aria-label={`Убрать из сравнения — ${item.name}`} className="cp-action grid size-9 place-items-center rounded-lg hover:bg-muted"
+                          onClick={() => {
+                            if (items.length <= 2) setDifferences(false)
+                            if (items.length === 1) dialog.current?.close()
+                            remove(item.id)
+                          }}><X size={16} /></button>
+                      </div>
+                      <Link className="text-link hover:underline" to={`/catalog/${item.id}`}>{item.name}</Link>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map(row => (
+                  <tr key={row.label}>
+                    <th scope="row" className="sticky left-0 z-10 border-b border-border bg-card p-3 font-medium text-muted-foreground">{row.label}</th>
+                    {row.values.map((value, i) => (
+                      <td key={items[i].id} className={`border-b border-border p-3 tabular-nums ${value === row.winner ? 'bg-positive-tint font-semibold text-positive' : ''}`}>
+                        {value === row.winner && <span aria-label="Лучшее значение">✓ </span>}
+                        {typeof value === 'number' ? row.unit === '₽' ? formatPrice(value) : [value, row.unit].filter(v => v != null).join(' ') : value ?? '—'}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!rows.length && <p className="p-4 text-sm">По доступным характеристикам различий нет.</p>}
+          </div>
+        </div>
+      </dialog>
+    </>
+  )
 }
 
 const EMPTY_ITEMS: Component[] = []
@@ -115,6 +239,16 @@ function CatalogContent({ initialQuery, favorites, category }: {
   const allItems = cached ?? data ?? EMPTY_ITEMS
   const items = useMemo(() => favorites ? allItems.filter(item => ids.has(item.id)) : allItems,
     [favorites, allItems, ids])
+
+  const [selections, setSelections] = useState<Partial<Record<Category | 'all', string[]>>>({})
+  const group = tab ?? 'all'
+  const selected = (selections[group] ?? []).flatMap(id => allItems.filter(item => item.id === id))
+  function updateSelection(next: string[]) {
+    setSelections(previous => ({ ...previous, [group]: next }))
+  }
+  function removeSelected(id: string) {
+    updateSelection(selected.filter(item => item.id !== id).map(item => item.id))
+  }
 
   function changeCategory(category: Category) {
     if (favorites) {
@@ -224,6 +358,10 @@ function CatalogContent({ initialQuery, favorites, category }: {
               {visible.map((component) => {
                 const detailUrl = `/catalog/${component.id}${favorites ? '?favorites=1' : ''}`
                 const status = freshness(component)
+                const compared = selected.some(item => item.id === component.id)
+                const restriction = selected.length && selected[0].category !== component.category
+                  ? 'Выберите модели одной категории или очистите сравнение'
+                  : !compared && selected.length >= COMPARE_LIMIT ? 'Можно сравнить до четырёх моделей' : ''
                 const isSingleModule = component.category === 'memory' && (component.modules_count ?? 1) === 1
                 return (
                   <li key={component.id} onPointerMove={moveCardLight} className="cp-card relative isolate flex min-w-0 flex-col rounded-xl border border-border p-4">
@@ -244,7 +382,15 @@ function CatalogContent({ initialQuery, favorites, category }: {
                         {status && <span className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${status.cls}`}>{status.label}</span>}
                       </div>
                     </div>
-                    <details className="relative z-20 mt-3 border-t border-divider pt-2">
+                    <button type="button" aria-pressed={compared} disabled={Boolean(restriction)}
+                      title={restriction || undefined}
+                      aria-label={`${compared ? 'Убрать из сравнения' : 'Добавить к сравнению'} — ${component.name}`}
+                      onClick={() => compared ? removeSelected(component.id) : updateSelection([...selected.map(item => item.id), component.id])}
+                      className={`cp-action relative z-20 mt-2 inline-flex min-h-10 items-center gap-2 self-start rounded-lg px-2 text-xs font-medium disabled:opacity-50 ${compared ? 'bg-selected text-link-strong' : 'text-link hover:bg-muted'}`}>
+                      <Scale size={16} aria-hidden="true" />
+                      {compared ? 'В сравнении' : 'К сравнению'}
+                    </button>
+                    <details className="relative z-20 mt-1 border-t border-divider pt-2">
                       <summary className="min-h-11 cursor-pointer py-2 text-xs font-medium text-link-strong">Зачем нужна и как сэкономить</summary>
                       <div className="space-y-2 pb-2 text-sm leading-6 text-muted-foreground">
                         <p>{COMPONENT_GUIDES[component.category].purpose}</p>
@@ -269,6 +415,9 @@ function CatalogContent({ initialQuery, favorites, category }: {
           ) : null}
         </section>
       </div>
+      {selected.length > 0 && (
+        <Comparison items={selected} clear={() => updateSelection([])} remove={removeSelected} />
+      )}
       <BackToTop headingRef={headingRef} />
     </main>
   )
