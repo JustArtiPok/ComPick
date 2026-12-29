@@ -13,7 +13,7 @@ import mysql.connector
 DATABASE = "ComPick"
 
 
-def get_connection(*, connection_timeout: int | None = None):
+def get_connection(*, connection_timeout: int | None = 3):
     return mysql.connector.connect(
         host=os.environ.get("MYSQL_HOST", "localhost"),
         port=int(os.environ.get("MYSQL_PORT", "3306")),

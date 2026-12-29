@@ -44,14 +44,28 @@ class AuthStore:
         self._sessions: dict[str, dict] = {}    # token -> {user_id, expires_at}
         self._build_ids = count(1)
         self._saved: list[dict] = []            # сохранённые сборки (memory-режим)
-        try:
-            from .db import get_connection
-            self._connect = get_connection
-            conn = self._connect()
-            conn.close()
-            self._use_db = True
-        except Exception:  # noqa: BLE001 — демо-режим без БД
-            self._use_db = False
+
+    def owns_session(self, token: str | None) -> bool:
+        return bool(token and token in self._sessions)
+
+    @classmethod
+    def mysql(cls) -> AuthStore:
+        """Подключаем только базу с готовой схемой личного кабинета."""
+        from .db import get_connection
+
+        with closing(get_connection(connection_timeout=3)) as conn, closing(conn.cursor()) as cur:
+            for query in (
+                "SELECT user_id, email, password_hash FROM users LIMIT 0",
+                "SELECT token, user_id, expires_at FROM sessions LIMIT 0",
+                "SELECT configuration_id, user_id, name, target_budget, created_at FROM pc_configurations LIMIT 0",
+                "SELECT configuration_item_id, configuration_id, component_id FROM configuration_items LIMIT 0",
+            ):
+                cur.execute(query)
+                cur.fetchall()
+        store = cls()
+        store._connect = get_connection
+        store._use_db = True
+        return store
 
     @property
     def account_storage(self) -> str:
@@ -262,5 +276,5 @@ class AuthStore:
         return len(self._saved) < before
 
 
-# Глобальное хранилище; SEC-01 (root без пароля) закрыт через MYSQL_PWD в окружении.
+# Временные сеансы остаются в своём хранилище до выхода или истечения срока.
 auth_store = AuthStore()

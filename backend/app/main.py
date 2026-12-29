@@ -5,17 +5,16 @@
 """
 from __future__ import annotations
 
-import sys
 import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import FastAPI, Header, HTTPException, Query, Response
+from fastapi import FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from .auth import auth_store
-from .catalog_data import PROFILES, build_catalog
+from . import storage
+from .catalog_data import PROFILES
 from .domain import (
     CompatibilityStatus,
     Component,
@@ -27,9 +26,9 @@ from .domain import (
     UsageProfile,
     VideoCard,
 )
-from .services.compatibility import CompatibilityResult, CompatibilityService
-from .services.recommendation import RecommendationService
+from .services.compatibility import CompatibilityResult
 from .session_cleanup import session_cleanup_lifespan
+from .storage import compat, current
 
 app = FastAPI(title="ComPick API", version="0.1.0-mvp", lifespan=session_cleanup_lifespan)
 app.add_middleware(
@@ -43,21 +42,19 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# --- Состояние приложения ---
-# Каталог читается из MySQL (схема ComPick, db/schema.sql). Если БД недоступна —
-# автоматически используется демо-каталог в памяти (app/catalog_data.py).
-try:
-    from .repository import load_catalog
-    catalog: list[Component] = load_catalog()
-    DATA_SOURCE = "db"
-except Exception as e:  # noqa: BLE001 — каркас: любая ошибка БД -> демо-режим
-    catalog = build_catalog()
-    DATA_SOURCE = "memory"
-    print(f"[ComPick] БД недоступна ({e}); работаю с демо-каталогом в памяти",
-          file=sys.stderr)
+# Один запрос всегда работает с одним набором данных, даже при смене хранилища.
+@app.middleware("http")
+async def bind_storage(request: Request, call_next):
+    token = bearer_token(request.headers.get("authorization"))
+    if request.url.path in ("/api/auth/login", "/api/auth/register"):
+        token = None
+    marker = storage.request_storage.set(storage.for_session(token))
+    try:
+        return await call_next(request)
+    finally:
+        storage.request_storage.reset(marker)
 
-compat = CompatibilityService()
-recommender = RecommendationService(catalog, compat)
+
 builds: dict = {}
 profiles: dict = {p.id: p for p in PROFILES}
 now = datetime.now
@@ -150,7 +147,7 @@ def build_to_dict(b, with_check: bool = False):
 
 
 def find_component(cid: str) -> Component:
-    c = next((x for x in catalog if x.id == cid), None)
+    c = next((x for x in current().catalog if x.id == cid), None)
     if c is None:
         raise HTTPException(404, f"комплектующая не найдена: {cid}")
     return c
@@ -162,7 +159,7 @@ def list_components(category: ComponentCategory | None = None,
                     socket: str | None = None,
                     memory_type: str | None = None,
                     q: str | None = Query(default=None, description="поиск по названию")):
-    items = catalog
+    items = current().catalog
     if category:
         items = [c for c in items if c.category == category]
     if socket:
@@ -242,7 +239,7 @@ class BudgetRequest(BaseModel):
 
 @app.post("/api/recommendations/budget")
 def recommend_by_budget(body: BudgetRequest):
-    found = recommender.recommendByBudget(Decimal(body.budget_rub))
+    found = current().recommender.recommendByBudget(Decimal(body.budget_rub))
     if not found:
         return {"message": "подходящей сборки в рамках бюджета не найдено — попробуйте увеличить бюджет",
                 "items": []}
@@ -289,7 +286,7 @@ def constrained_recommendation(body: PurposeRequest, selected: list[UsageProfile
     if body.memory_capacity_gb is not None and body.memory_capacity_gb <= 0:
         raise HTTPException(400, "объём памяти должен быть больше нуля")
     budget = Decimal(body.budget_rub) if body.budget_rub else None
-    return recommender.recommendByPurpose(
+    return current().recommender.recommendByPurpose(
         selected,
         budget=budget,
         priorities=body.priorities,
@@ -354,13 +351,13 @@ def list_build_candidates(bid: str, category: ComponentCategory):
     if bid not in builds:
         raise HTTPException(404, "сборка не найдена")
     build = builds[bid]
-    current = build.getComponent(category)
+    installed = build.getComponent(category)
     result = []
-    for component in catalog:
+    for component in current().catalog:
         if component.category != category:
             continue
         check = (compat.checkCompatibility(build)
-                 if current is not None and current.id == component.id
+                 if installed is not None and installed.id == component.id
                  else compat.checkCompatibility(build, new_component=component))
         status = ("bad" if check.status == CompatibilityStatus.INCOMPATIBLE
                   else "unknown" if check.status == CompatibilityStatus.UNKNOWN else "ok")
@@ -390,7 +387,7 @@ def bearer_token(authorization: str | None) -> str | None:
 
 
 def require_user(authorization: str | None) -> dict:
-    user = auth_store.user_by_token(bearer_token(authorization))
+    user = current().accounts.user_by_token(bearer_token(authorization))
     if user is None:
         raise HTTPException(401, "нужно войти в личный кабинет")
     return user
@@ -402,26 +399,26 @@ def register(body: AuthRequest):
     if len(body.email.strip()) < 3 or len(body.password) < 6:
         raise HTTPException(400, "укажите логин от 3 символов и пароль от 6 символов")
     try:
-        user = auth_store.register(body.email, body.password)
+        user = current().accounts.register(body.email, body.password)
     except ValueError as e:
         raise HTTPException(409, str(e)) from e
-    token = auth_store.login(body.email, body.password)
+    token = current().accounts.login(body.email, body.password)
     return {"token": token, "user": user}
 
 
 @app.post("/api/auth/login")
 def login(body: AuthRequest):
-    token = auth_store.login(body.email, body.password)
+    token = current().accounts.login(body.email, body.password)
     if token is None:
         raise HTTPException(401, "неверный логин или пароль")
-    return {"token": token, "user": auth_store.user_by_token(token)}
+    return {"token": token, "user": current().accounts.user_by_token(token)}
 
 
 @app.post("/api/auth/logout")
 def logout(authorization: str | None = Header(default=None)):
     token = bearer_token(authorization)
     if token:
-        auth_store.logout(token)
+        current().accounts.logout(token)
     return {"status": "ok"}
 
 
@@ -439,23 +436,23 @@ class SaveBuildRequest(BaseModel):
 @app.post("/api/me/builds", status_code=201)
 def save_my_build(body: SaveBuildRequest, authorization: str | None = Header(default=None)):
     user = require_user(authorization)
-    known = {c.id for c in catalog}
+    known = {c.id for c in current().catalog}
     unknown = [cid for cid in body.component_ids if cid not in known]
     if unknown:
         raise HTTPException(400, f"неизвестные комплектующие: {', '.join(unknown)}")
     # В MySQL id числовые (component_id), в демо-каталоге — строковые
     ids: list = [int(cid.removeprefix("db-")) if cid.startswith("db-") else cid
                  for cid in body.component_ids]
-    return auth_store.save_build(user["id"], body.name.strip() or "Моя сборка",
+    return current().accounts.save_build(user["id"], body.name.strip() or "Моя сборка",
                                  ids, body.target_budget)
 
 
 @app.get("/api/me/builds")
 def list_my_builds(authorization: str | None = Header(default=None)):
     user = require_user(authorization)
-    by_id = {c.id: c for c in catalog}
+    by_id = {c.id: c for c in current().catalog}
     out = []
-    for rec in auth_store.list_builds(user["id"]):
+    for rec in current().accounts.list_builds(user["id"]):
         ids = [f"db-{i}" if isinstance(i, int) else i for i in rec["component_ids"]]
         ids = [cid for cid in ids if cid in by_id]
         items = []
@@ -499,7 +496,7 @@ def rename_my_build(build_id: int, body: RenameBuildRequest,
     name = body.name.strip()
     if not 1 <= len(name) <= 150:
         raise HTTPException(400, "Введите название от 1 до 150 символов")
-    if not auth_store.rename_build(user["id"], build_id, name):
+    if not current().accounts.rename_build(user["id"], build_id, name):
         raise HTTPException(404, "сохранённая сборка не найдена")
     return {"id": build_id, "name": name}
 
@@ -507,7 +504,7 @@ def rename_my_build(build_id: int, body: RenameBuildRequest,
 @app.delete("/api/me/builds/{build_id}")
 def delete_my_build(build_id: int, authorization: str | None = Header(default=None)):
     user = require_user(authorization)
-    if not auth_store.delete_build(user["id"], build_id):
+    if not current().accounts.delete_build(user["id"], build_id):
         raise HTTPException(404, "сохранённая сборка не найдена")
     return {"status": "ok"}
 
@@ -515,8 +512,10 @@ def delete_my_build(build_id: int, authorization: str | None = Header(default=No
 @app.get("/health")
 def health(response: Response, check_storage: bool = False):
     response.headers["Cache-Control"] = "no-store"
-    result = {"status": "ok", "components": len(catalog), "builds": len(builds),
-              "data_source": DATA_SOURCE, "account_storage": auth_store.account_storage}
+    source = current()
+    result = {"status": "ok", "components": len(source.catalog), "builds": len(builds),
+              "data_source": "db" if source.accounts.account_storage == "mysql" else "memory",
+              "account_storage": source.accounts.account_storage}
     if check_storage:
-        result["users_table"] = auth_store.check_users_table()
+        result["users_table"] = current().accounts.check_users_table()
     return result
